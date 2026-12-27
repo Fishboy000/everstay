@@ -256,7 +256,12 @@ let editKey = 'online', warpOn = true, snapshot = null;
 let pollTimer = null, escHandler = null;
 
 /* 世界 → 线路。 */
-function modeKey(mode){ return (mode === 'sim_face' || mode === 'sim_phone') ? 'offline' : 'online'; }
+function modeKey(mode){
+  /* 一界（2026-12-28）：线上聊天=online 背景 / 线下见面=offline 背景；两界：穿越相关都用 offline */
+  if(window.WORLD_API && WORLD_API.isOne && WORLD_API.isOne())
+    return (mode === 'sim_phone' || mode === 'online') ? 'online' : 'offline';
+  return (mode === 'sim_face' || mode === 'sim_phone') ? 'offline' : 'online';
+}
 function resolveImg(src){
   if(!src) return '';
   if(/^(https?:|data:|file:|plugins\b)/i.test(src)) return src;

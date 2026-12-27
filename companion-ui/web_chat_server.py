@@ -77,12 +77,16 @@ def _ava_rel_path():
         return ""
 
 def _profile_line():
-    """人物卡副标题：brain_config.json → user.profile_line。（开源解耦 W4）"""
+    """人物卡副标题：取角色自己的 identity_line（去掉开头「你是<角色名>，」）；空 → 空串。"""
     try:
-        import json as _json
-        _root = Path(__file__).resolve().parent.parent
-        _cfg = _json.loads((_root / "api_brain" / "brain_config.json").read_text(encoding="utf-8"))
-        return str((_cfg.get("user") or {}).get("profile_line") or "")
+        s = str((persona or {}).get("identity_line") or "").strip()
+        nm = str((persona or {}).get("name") or "").strip()
+        if nm:
+            for pre in (f"你是{nm}，", f"你是{nm},", f"你是{nm}"):
+                if s.startswith(pre):
+                    s = s[len(pre):].strip()
+                    break
+        return s
     except Exception:
         return ""
 

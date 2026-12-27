@@ -185,9 +185,9 @@ document.getElementById('hcclose').addEventListener('click', closeHero);
 hcmask.addEventListener('click', closeHero);
 document.addEventListener('keydown', e => { if(e.key === 'Escape') closeHero(); });
 
-/* ---------- 世界模式（2026-12-27 世界形态）----------
-   两界：online 线上 / sim_face 那边·在场 / sim_phone 那边·异地（小手机）；
-   一界（world.mode==='one'）：没有线上线，只有 sim_face（见面）/ sim_phone（手机联系，主窗口直接聊，不弹小手机浮层）。
+/* ---------- 世界模式（2026-12-27 世界形态；2026-12-28 一界改「线上/线下」）----------
+   两界：online 这边线上 / sim_face 穿越线·那边在场 / sim_phone 小手机（那边异地）；
+   一界（world.mode==='one'）：两条线 = sim_phone「线上」（没见面，手机线上聊天）/ sim_face「线下」（见面后当面互动）。
    形态配置由服务端 get_init().world 下发：{mode, allowed_modes, default_mode}。 */
 const WORLD_FALLBACK = { mode:'two', allowed_modes:['online','sim_face','sim_phone'], default_mode:'online' };
 let WORLD_CFG = Object.assign({}, WORLD_FALLBACK);
@@ -206,7 +206,18 @@ function setWorld(mode, _revert){
   document.body.classList.toggle('world-one', one);
   document.body.classList.toggle('world-sim', mode !== 'online');
   document.body.classList.toggle('mode-phone', mode === 'sim_phone');
-  if(tname) tname.textContent = (mode === 'online' || one) ? NICK_AI : '那边';
+  document.body.classList.toggle('mode-face', mode === 'sim_face');
+  document.body.classList.toggle('line-online', one && mode === 'sim_phone');
+  document.body.classList.toggle('line-offline', one && mode === 'sim_face');
+  if(tname) tname.textContent = one
+    ? (NICK_AI + (mode === 'sim_face' ? ' · 线下' : ' · 线上'))
+    : ((mode === 'online') ? NICK_AI : '那边');
+  if(inp){
+    if(one) inp.placeholder = (mode === 'sim_face')
+      ? ('当面跟 ' + NICK_AI + ' 说点什么…')
+      : ('给 ' + NICK_AI + ' 发条消息…');
+    else inp.placeholder = '跟' + NICK_AI + '说点什么…';
+  }
   if(window.WarpUI && WarpUI.applyMode) WarpUI.applyMode(mode);   // 控件显隐归插件自己（04 §2.1）
   if(window.BackgroundUI && BackgroundUI.applyMode) BackgroundUI.applyMode(mode);   // 聊天背景随线路切换（background 插件）
   if(!_modeMediaOk(mode) && stagedImgs.length) clearStaged();   // 切到不能发图的态：输入区暂存的照片作废
@@ -214,7 +225,7 @@ function setWorld(mode, _revert){
   if(phoneOpen){ const pf = document.getElementById('pffeed'); if(pf) pf.innerHTML = feed.innerHTML; }   // 复用主界面当前消息（同一份历史）
   if(Bridge.set_window_title){
     let _t = NICK_AI;
-    if(one){ if(mode === 'sim_face') _t = NICK_AI + ' · 见面'; }
+    if(one){ _t = NICK_AI + (mode === 'sim_face' ? ' · 线下' : ' · 线上'); }
     else if(mode !== 'online'){ _t = NICK_AI + ' · 在那边'; }
     Bridge.set_window_title(_t);
   }
@@ -257,10 +268,10 @@ function guardQqWarp(go){
     go();           //   真被服务端拒时，由 setWorld 的返回值检查兜底回退
   });
 }
-function enterSim(){ guardQqWarp(() => { closeHero(); setWorld('sim_face'); toast(_isOneWorld() ? '见面了' : '已经到那边了'); }); }
-function exitSim(){ setWorld(_isOneWorld() ? 'sim_phone' : 'online'); toast(_isOneWorld() ? '各忙各的' : '回到这边'); }
-function enterPhone(){ guardQqWarp(() => { setWorld('sim_phone'); toast(_isOneWorld() ? '手机联系' : '打开小手机'); }); }
-function exitPhone(){ setWorld('sim_face'); toast(_isOneWorld() ? '见面了' : '收起小手机'); }
+function enterSim(){ guardQqWarp(() => { closeHero(); setWorld('sim_face'); toast(_isOneWorld() ? '切到线下：见面了，当面聊' : '已经到那边了'); }); }
+function exitSim(){ setWorld(_isOneWorld() ? 'sim_phone' : 'online'); toast(_isOneWorld() ? '切到线上：各自忙，用手机聊' : '回到这边'); }
+function enterPhone(){ guardQqWarp(() => { setWorld('sim_phone'); toast(_isOneWorld() ? '切到线上：手机聊天' : '打开小手机'); }); }
+function exitPhone(){ setWorld('sim_face'); toast(_isOneWorld() ? '切到线下：见面了' : '收起小手机'); }
 function toggleMeet(){ if(!_isOneWorld()) return; if(worldMode === 'sim_face') exitSim(); else enterSim(); }
 window.WORLD_API = { isOne:_isOneWorld, cfg:() => WORLD_CFG, allowed:_allowedModes, defaultMode:_defaultMode, setWorld:setWorld, toggleMeet:toggleMeet };
 const tstatus = document.getElementById('tstatus');

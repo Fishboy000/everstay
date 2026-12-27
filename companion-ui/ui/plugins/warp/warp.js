@@ -45,8 +45,8 @@ async function injectDom(){
 }
 
 /* ---------- 世界面板 ----------
-   两界：去那边/返回（online ↔ sim_face）；
-   一界（2026-12-27）：没有线上线，面板变成「见面 / 各自忙」（sim_face ↔ sim_phone）。 */
+   两界：去那边/返回（online ↔ sim_face）；线上=这边，穿越线=那边。
+   一界（2026-12-28）：两条线叫「线上 / 线下」，sim_phone=线上（手机聊天）/ sim_face=线下（见面当面互动）。 */
 function _isOne(){ return !!(window.WORLD_API && WORLD_API.isOne && WORLD_API.isOne()); }
 function openWarp(){
   warppool.classList.add('on'); warpmask.classList.add('on');
@@ -54,10 +54,10 @@ function openWarp(){
   const go = document.getElementById('warpgo');
   const title = warppool.querySelector('.mp-title');
   if(_isOne()){
-    const together = (worldMode === 'sim_face');
-    if(title) title.textContent = '见面';
-    if(st) st.textContent = together ? '当前：在一起（面对面）' : '当前：各自忙（手机里联系）';
-    if(go) go.textContent = together ? '各自忙' : '去见面';
+    const offline = (worldMode === 'sim_face');
+    if(title) title.textContent = '线上 / 线下';
+    if(st) st.textContent = offline ? '当前：线下（见面了，当面互动）' : '当前：线上（没见面，手机线上聊天）';
+    if(go) go.textContent = offline ? '切到线上' : '切到线下';
   } else {
     if(title) title.textContent = '去那边';
     if(st) st.textContent = '当前：' + (worldMode === 'online' ? '这边' : '那边');
@@ -125,7 +125,7 @@ window.WarpUI = {
 
 const _oneLabel = _isOne();
 registerPlugin({
-  id: 'warp', label: _oneLabel ? '见面' : '去那边', title: _oneLabel ? '见面 / 各自忙' : '去那边', btnId: 'hcwarp',
+  id: 'warp', label: _oneLabel ? '线上 / 线下' : '去那边', title: _oneLabel ? '线上 / 线下' : '去那边', btnId: 'hcwarp',
   svg: '<svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>',
   async install(){
     if(document.getElementById('phonefloat')) return;       // 幂等：已在就返回

@@ -3202,9 +3202,9 @@ _WORLD_ONE = {
     # 地理关系（同城/异地）：same_city 同城不同片区 / close 同城住得近 / nearby 异地1~2小时 / far 异地较远
     "geo": "same_city",
     "carriers": {
-        "sim_face": {"label": "见面", "rule": "世界与载体-同世界.md#世界申明（通用·同世界）,面对面",
+        "sim_face": {"label": "线下 · 见面", "rule": "世界与载体-同世界.md#世界申明（通用·同世界）,面对面",
                      "visible": True, "time_jump": True, "media": False},
-        "sim_phone": {"label": "手机联系", "rule": "世界与载体-同世界.md#世界申明（通用·同世界）,手机",
+        "sim_phone": {"label": "线上 · 手机", "rule": "世界与载体-同世界.md#世界申明（通用·同世界）,手机",
                       "visible": False, "time_jump": True, "media": True},
     },
     "overrides": {"sim_face": "变体 A", "sim_phone": "变体 B"},

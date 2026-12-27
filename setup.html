@@ -1674,6 +1674,7 @@ function collectAnswers(){
     persona_dislikes: p.dislikes || '',
     persona_speech: p.speech || '',
     persona_samples: p.samples || '',
+    persona_dialect: p.dialect || '',
     persona_acquaintance: p.acquaintance || '',
     persona_relation: p.relation || '',
     persona_care: p.care || '',
@@ -1702,6 +1703,7 @@ function collectAnswers(){
     together_date: v('inpTogether'),
 
     anchor_words: anchors,
+    dialect_words: (lx.dialect && typeof lx.dialect === 'object') ? lx.dialect : {},
 
     proactive_enabled: el('swProactive').classList.contains('on'),
     proactive_window_start: v('inpProStart'),
@@ -1786,7 +1788,7 @@ function renderDone(a){
   rows.push('<div><span class="k">生活词表</span>' + (a.anchor_words && a.anchor_words.length ? '锚词：' + esc(a.anchor_words.join(' / ')) : '未填（沿用内置示例词表）') + '</div>');
 
   var plugins = [];
-  if (a.plugin_warp) plugins.push(wmOne ? '见面 / 各自忙' : '去那边');
+  if (a.plugin_warp) plugins.push(wmOne ? '线上 / 线下' : '去那边');
   if (a.plugin_qq) plugins.push('QQ 链路');
   if (a.plugin_phone) plugins.push('手机端');
   if (a.plugin_memory) plugins.push('记忆网络');
