@@ -1,0 +1,61 @@
+<!-- 聊天背景插件 · 编辑器浮层（结构片段；挂 body，仿 warp #warpMount 模式） -->
+<div id="xbgmask"></div>
+<div id="xbgpool" role="dialog" aria-label="聊天背景">
+  <div class="mp-head">
+    <div class="mp-title">聊天背景</div>
+    <button class="hc-close" id="xbgclose" title="关闭 (Esc)">✕</button>
+  </div>
+
+  <!-- 线路页签（穿越线依赖 warp；warp 未启用时该项收起，见 #xbgWarpHint） -->
+  <div class="xbg-tabs" id="xbgTabs">
+    <button type="button" class="xbg-tab on" data-line="online">线上</button>
+    <button type="button" class="xbg-tab" data-line="offline">穿越线</button>
+  </div>
+  <div class="xbg-hint" id="xbgWarpHint" hidden>开启「去那边」插件后，可配置那边的背景。</div>
+  <div class="xbg-hint" id="xbgLightHint" hidden>浅色模式暂不支持背景效果，切回深色即可编辑。</div>
+
+  <div class="xbg-body" id="xbgBody">
+    <div class="xbg-sec">底图</div>
+    <div class="xbg-seg" id="xbgSource">
+      <button type="button" class="xbg-opt" data-img="assets/online.png">书桌</button>
+      <button type="button" class="xbg-opt" data-img="assets/offline.png">山林</button>
+      <button type="button" class="xbg-opt" id="xbgOptCustom" data-custom="1" hidden>我的图</button>
+    </div>
+    <div class="xbg-up">
+      <button type="button" class="sbtn" id="xbgUploadBtn">上传图片…</button>
+      <span class="xbg-upname" id="xbgUpName"></span>
+      <input type="file" id="xbgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+    </div>
+    <label class="xbg-check xbg-accent"><input type="checkbox" id="vAccent" disabled> 主题色也随图（更鲜明）</label>
+    <div class="xbg-hint" id="xbgAccentNote">默认只调配景、保留品牌绿；自定义配色优先于预设主题色，点「恢复默认」后还原。</div>
+    <div class="xbg-hint xbg-status" id="xbgUpStatus" hidden></div>
+
+    <!-- 滑块三项逐字复刻 demo2；背景明暗为工程增量（§4.2 brightness） -->
+    <div class="xbg-row">
+      <label for="rPeak">人物浓度 <span class="xbg-val" id="vPeak">82%</span></label>
+      <input type="range" id="rPeak" min="40" max="100" step="1" value="82" data-lq-val="vPeak">
+    </div>
+    <div class="xbg-row">
+      <label for="rStart">开始淡化位置（从左算） <span class="xbg-val" id="vStart">18%</span></label>
+      <input type="range" id="rStart" min="0" max="55" step="1" value="18" data-lq-val="vStart">
+    </div>
+    <div class="xbg-row">
+      <label for="rVeil">背景色融合强度 <span class="xbg-val" id="vVeil">100%</span></label>
+      <input type="range" id="rVeil" min="0" max="100" step="1" value="100" data-lq-val="vVeil">
+    </div>
+    <div class="xbg-row">
+      <label for="rBright">背景明暗 <span class="xbg-val" id="vBright">85%</span></label>
+      <input type="range" id="rBright" min="60" max="100" step="1" value="85" data-lq-val="vBright">
+    </div>
+    <div class="xbg-row xbg-checkrow">
+      <label class="xbg-check"><input type="checkbox" id="vVmask" checked> 上下边缘柔化</label>
+    </div>
+  </div>
+
+  <div class="mp-foot">
+    <button type="button" class="sbtn" id="xbgReset" title="当前线路恢复默认参数">恢复默认</button>
+    <span class="sp"></span>
+    <button type="button" class="sbtn" id="xbgCancel">取消</button>
+    <button type="button" class="sbtn xbg-save" id="xbgSave">保存</button>
+  </div>
+</div>

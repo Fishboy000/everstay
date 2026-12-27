@@ -1,0 +1,146 @@
+﻿# AI 陪伴引擎（companion-ui）· 可配置 AI 陪伴引擎
+
+一个**纯框架**仓库：把「聊天大脑 + 人格系统 + 记忆网络 + 多端界面 + 消息桥」做成可复用引擎，
+角色本身（人设、世界观、词表、记忆、素材）**全部外置为数据文件**，换一个角色 = 换一组数据，代码零改动。
+
+> 本仓库**不包含任何具体角色实例**。角色数据（`personas/`、`rules/`、`instance_lexicon.json`、
+> `brain_config.json` 等）均不入库，仓库内只保留中性的 `_example` / `*.example` 模板。
+
+---
+
+## 这是什么
+
+一个面向「长期陪伴 / 对话角色」的本地 AI 引擎，核心能力：
+
+- **人格系统**：`personas/*.json` 挂载角色身份，`rules/*.md` 注入行为规则，按 `mode`（线上 / 面对面 / 手机）动态组合。
+- **世界观**：`api_brain/world.json` 定义世界形态（`mode`: `two` 两个世界+一扇门 / `one` 同一个世界）、称呼与载体；世界观由初始化引导按用户设定生成。
+- **记忆网络**：聊天事件自动抽取 → 归一入网 → 按需召回，支撑长期记忆与「记得你们之间的事」。
+- **状态帧**：维护角色「此刻在干嘛」，驱动主动消息与时间线一致性。
+- **多端界面**：本机聊天窗（pywebview）、手机端（web 服务）、开发者管理台（记忆可视化 / 对话实测）。
+- **消息桥**：纯文件通信的解耦设计，brain 与前端通过信箱文件交互，可接任意消息源。
+
+## 快速上手
+
+1. **准备 Python 环境**：仓库自带 `.venv/`（Python 3.11+，含依赖）；如需重建，用任意 Python 3.11+ 建 venv 后 `pip install -r requirements.txt`。
+2. **运行初始化向导**：
+   - Windows：双击 `初始化.bat`（图形界面，`setup_gui.pyw` + `setup.html`）；
+   - 或命令行：`.venv\Scripts\python.exe setup.py`。
+   向导分 7 个板块引导你完成（图形版左侧有板块导航，随时可回改）。
+   其中 ③ 世界观 / ④ 角色设定 / ⑥ 生活词表 走**「一问一答：直接和引导助手聊，边聊边写设定预览；每题都能点默认选项」**：
+   进去就开始聊，不需要先填大方向输入框——蓝色气泡的**引导助手**一次只问一个小问题（例如角色设定先问「你理想中的 TA 是什么样的人」），你回答一句（或直接点气泡下面的快捷选项/默认选项），它就把这一轮确定的那一小块写进左侧常驻的「设定预览」，再问下一个问题；一轮一轮把整块设定聊出来。
+   **每个问题下面都有 2~4 个快捷选项，其中必带一个「默认」选项**（带蓝色「默认」标签）：不想细想就点默认，引导助手会结合 ② 用户信息、③ 世界形态/地理关系、前面已经写好的设定和常见偏好，自动给出自然、不矛盾的设定（如默认角色卡、默认地名、从角色设定里挑的词）。聊天框底下还随时可以点「剩下的按默认补齐」，一次性把没聊到的部分按默认补全收尾。
+   **每轮只做「定点小版块改写」，不整篇重写**：角色设定只返回这一轮要写/改的小节（`edits: [{section, content}]` + `life` 生活素材字段），世界观只返回这一轮定的字段（`changes: {near/far/gate/summary}`，没定到的项在预览里显示「（待定）」，此时不能写入），生活词表只返回要加/要删的词（`changes: {add, remove}`）；代码把它们套回当前预览，**已写好的小节和你手改过的内容原样保留**。
+   每轮写入后，左栏自动切到 **「修改对照」** 视图（git 风格）：整篇按行展示，红底 `−` 为删去、绿底 `+` 为新增、改动到的字符加深高亮，顶部显示改了哪几处；点左栏顶部「编辑文本 / 修改对照」可随时切换，手动改字后旧对照会自动清掉避免误导。预览随时可以直接改字；点「从头重新聊」会清空本板块并按当前世界形态重新开口。
+   满意后点预览底部的「确定，写入设定」即落盘（点一次完成，无需二次确认）；写入后主按钮变成「下一步 →」，若又改字或再聊出新版会回到未写入状态，需重新点写入。
+   角色设定在收尾（或点「剩下的按默认补齐」）时会把还没聊到的小节用默认补齐，写成完整 15 节的标准顺序（已写/手改的小节原文保留）；一句话人设、设定.md、生活素材、人格 JSON 同步。
+   每个板块只写它自己对应的文件：
+   ③ 世界观 → `world.json`（含世界形态 mode 与同世界时的地理关系 geo）；④ 角色设定 → `personas/<角色>.json` + `companion-ui/人格/<角色>/`（关系/相识按世界形态与地理距离写）；
+   ⑤ 时间线 → `time_anchors.json`；⑥ 生活词表 → `instance_lexicon.json`。
+   `brain_config.json` 仍在最后一步「完成初始化」统一写入（首次启动靠它判断是否已初始化）。
+   > 引导助手和伴侣 AI 是两套东西：界面上用独立的蓝色 `gd-*` 气泡（不复用伴侣聊天的 `.bbl` 气泡），预览单独占左侧一栏；
+   > 提示词注入也完全分开——引导助手只带「引导身份 + 当前板块的提问/写入规则 + 本板块对话历史 + 当前预览 + 用户信息/已定世界观」，不读人格、规则、记忆、配置；
+   > 伴侣 AI 仍由 `brain.py` 注入完整设定。
+   1. **模型服务**：内置预设 `deepseek / dashscope(通义) / kimi / zhipu(GLM) / ark(豆包) / siliconflow / openai / openrouter / lmstudio / ollama / custom(任意 OpenAI 兼容接口)`，选一个填 Key 即可（`custom` 再填 Base URL 与模型名；本地模型免密钥）；后面几个板块的引导助手也用这个服务（→ `api_brain/providers/<名>.json`）；
+   2. **你的信息**：TA 怎么称呼你、你的性别（男→他 / 女→她，后台自动对应规则里的指代）、一句话简介、**你所在的城市/地方、身份背景**都直接展示（QQ 收在「更多」里，可选）；都可以留空——留空会自动补普通默认（所在地留空则世界观用虚拟地名），填了真实城市则世界观/角色设定按该城市起地名——这些会注入引导助手，用来生成贴合「TA 眼中的你」的设定；
+   3. **世界观**：先选世界形态——**两个世界 + 一扇门**（默认）或**同一个世界**（再选同城/异地等地理关系；没有线上线，QQ 归到手机联系）→ 右边引导助手直接开口，**必要信息单独问、小细节直接编**：只问地点锚点（你住哪/TA 住哪，或两界名与门名），氛围/日常/距离说明等由 AI 顺手补全并提醒；同世界时若 ② 填了真实城市会锚定该城市（只给城市名就用「成都城西/成都城东」泛称，不编造行政区名），每题可点默认，预览未定项显示「（待定）」，也可点「剩下的按默认补齐」→ 写入（→ `api_brain/world.json`）；
+   4. **角色设定**：和引导助手一问一答把 TA 聊出来，原则同样是**必要信息单独问、小细节直接编**：理想中的 TA（性别/年龄感/性格）→ TA 做什么/住哪儿 → 相识与现在的关系阶段 → 说话方式 → 其余小节一次按默认补齐；住处、家乡、家庭氛围、日常、口吻等细节由 AI 顺手编好并提醒，用户看左边预览可随时改（自动贴合 ③ 的世界形态、地理关系与真实城市锚点，两界不会写成同小区邻居）→ 写入（→ `api_brain/personas/<角色>.json` + `companion-ui/人格/<角色>/`）；
+   5. **时间线**：生日 / 入学年份 / 在一起日期（→ `api_brain/time_anchors.json`，可留空）；
+   6. **生活词表**：引导助手结合刚定下的角色设定，问一句就写一批 TA 的专属锚词（每题可点默认，后续可增删换词，也可直接跳过）（→ `api_brain/instance_lexicon.json`，可选）；
+   7. **偏好与玩法**：主动消息开关/时段/频次、启用哪些插件（去那边 / 见面 / QQ / 手机端 / 记忆网络 / 聊天背景）（→ `api_brain/brain_config.json`）。
+   若模型接口暂时不可用（没填 Key / 网络失败 / 本地模型没起），③④⑥ 在你回答/点默认后会走本地兜底：按你的回答与默认模板补齐一份预览并说明原因，仍可手改或检查模型服务后重试。
+   生成物全部落在本地（且已被 `.gitignore` 忽略），换角色重跑一次即可。
+   也可手动配置（等价操作，适合脚本化）：
+   - 复制 `api_brain/brain_config.example.json` → `api_brain/brain_config.json`，填 provider、persona、路径（`{ROOT}` 占位）。
+   - 复制 `api_brain/personas/_example.json` → `api_brain/personas/<你的角色>.json`，写身份设定。
+   - 编辑 `api_brain/world.json`：`mode` 填 `two`（两个世界+门）或 `one`（同一个世界，只剩 sim_face/sim_phone）并填称呼；复制 `api_brain/instance_lexicon.example.json` → `api_brain/instance_lexicon.json`，填角色专属词表。
+   - 编辑 `api_brain/time_anchors.json` 填角色生日 / 入学年份 / 在一起日期（可留空）。
+3. **启动**：
+   ```bash
+   # 一键启动（brain + 桌面聊天窗）；首次未初始化会先弹初始化向导
+   启动.bat
+   # 停止全部本实例进程
+   停止.bat
+   # 开发者管理台（http://127.0.0.1:18977）
+   api_brain\记忆可视化.bat
+   ```
+
+## 目录结构
+
+```
+├─ api_brain/                 大脑与技术配置
+│   ├─ brain.py               核心编排（轮询消息 → 调 LLM → 生成回复）
+│   ├─ brain_config.example.json   总配置模板（路径用 {ROOT} 占位）
+│   ├─ world.json             世界形态（mode: two/one）、用词（{near}/{far}/{gate}）与载体开关
+│   ├─ time_anchors.json      时间线锚点（角色生日 / 入学年份 / 在一起日期）
+│   ├─ personas/_example.json      角色身份模板（换角色 = 换一份）
+│   ├─ instance_lexicon.example.json  实例词表模板（锚词 / 别名 / 生活树 / 方言等）
+│   ├─ rules/                 行为规则（core/ 为通用规则，其余随角色外置）
+│   ├─ providers/             LLM 接入插件（deepseek / dashscope / kimi / zhipu / ark / siliconflow / openai / openrouter / lmstudio / ollama / custom / _template ...）
+│   ├─ memory_network.py      记忆网络检索
+│   ├─ impression_card.py     印象卡
+│   ├─ timeliness.py          时效层 + 生活锚点回写
+│   ├─ memory_viz_server.py   开发者管理台服务（:18977）
+│   ├─ api_brain_gui.pyw      管理 GUI（面板）
+│   └─ static/mem_viz.html    管理台前端
+├─ companion-ui/               UI 层 + 运行时
+│   ├─ sim_chat_web.pyw       主力聊天窗
+│   ├─ web_chat_server.py     手机端服务（:19078）
+│   ├─ ui/                    前端（index.html / app.js / 插件面板）
+│   ├─ runtime/               看护 / 收尾链 / QQ 桥
+│   └─ tools/                 工具（图标 / 快捷方式 / 性能探针）
+├─ manager/                   管理后台（admin_tool.pyw）
+├─ setup.py                   首次运行初始化向导（命令行）
+├─ setup_gui.pyw / setup.html 初始化向导（图形窗口）
+├─ 初始化.bat / 启动.bat / 停止.bat
+└─ stop.py                    停止本实例全部 python 进程
+```
+
+## 角色定制（数据外置模式）
+
+引擎把所有「角色相关」的东西都下沉为数据，代码不认具体名字：
+
+| 想定制什么 | 文件 | 说明 |
+|---|---|---|
+| 身份 / 年龄 / 设定 | `personas/<角色>.json` | `identity_line`、`name` 等 |
+| 行为规则 | `rules/*.md` | 按 `mode` 注入的规则文本 |
+| 世界形态 / 用词与载体 | `world.json` | `mode`（two 两界三态 / one 同世界两态）、`{near}` / `{far}` / `{gate}` 与载体文案 |
+| 时间线锚点 | `time_anchors.json` | 生日 / 入学年份 / 在一起日期（留空则不注入） |
+| 锚词 / 别名 / 生活树 / 方言 | `instance_lexicon.json` | 各模块经 `load_lexicon()` 读取 |
+| 主配置 / 昵称 / 路径 | `brain_config.json` | 含 provider、persona、location 等 |
+| 立绘 / 头像 | `companion-ui/ui/avatar/default_avatar.png` | 中性默认头像，可替换 |
+
+读侧均带兜底：缺失时回退到 `_example` / 内置默认值，**永不因缺角色数据而崩溃**。
+
+## 架构（组件与通信）
+
+| 组件 | 作用 | 入口 | 端口 |
+|---|---|---|---|
+| brain.py | 大脑：轮询消息 → 调 LLM → 生成回复 | `api_brain/brain.py` | 38571（实例锁）|
+| 本机聊天窗 | 主界面 | `companion-ui/sim_chat_web.pyw` | — |
+| 手机端 | 同一份大脑/记忆的移动端 | `companion-ui/web_chat_server.py` | 19078 |
+| 开发者管理台 | 记忆网络 / 状态帧 / 对话实测 | `api_brain/memory_viz_server.py` | 18977 |
+| 消息桥 | QQ / 其他消息源接入 | `companion-ui/runtime/` | — |
+
+**纯文件通信链路**（brain 与前端解耦）：
+
+```
+聊天窗 / 手机端
+      ↓ 写
+信箱目录\.reply_request.json      ← 收到的消息
+      ↓ brain 轮询
+   brain.py  ──→ 调 LLM
+      ↓ 写
+信箱目录\.reply_response.json     ← brain 写的回复
+      ↓ 读
+聊天窗 / 手机端
+```
+
+## 配置与凭据
+
+- 总配置：`brain_config.json`（由 `brain_config.example.json` 复制而来）。
+- LLM 接入：`providers/*.json`，按 provider 名在 `brain_config.json` 里指定。
+- 凭据一律走环境变量 / `.env`，**不写入代码与仓库**（见 `.gitignore`）。
+
+## License
+
+见 [LICENSE](LICENSE)。

@@ -1,0 +1,115 @@
+/* ===========================================================================
+ * 聊天背景插件（background）样式 · P3 背景层最小接入
+ * ---------------------------------------------------------------------------
+ * 层级（方案 §6.1，严格对齐 demo2）：
+ *   #xc-bg 容器 z0（自建 stacking context）内部：图片层 z0 < 融合层 z1；
+ *   宿主消息流 #msgs / #composer 由插件 install 时提升为 z-index:2，
+ *   顶栏 #top 现状 z-index:3 ⇒ 图片0 < 融合1 < 内容2 < 顶栏/输入3。
+ *   提升动作走运行时 inline style 并在 unmount 原样还原，本文件不改宿主样式。
+ * 铁律：两层及容器一律 pointer-events:none，绝不拦截点击/滚动；颜色不硬编码
+ *   （融合层渐变色由 JS 读 --bg 计算注入；这里不放任何具体颜色）。
+ * ===========================================================================*/
+
+/* 背景挂载层：铺满聊天主区 #main（#main 已 position:relative），裁掉图片超宽部分 */
+#xc-bg{
+  position:absolute; inset:0; z-index:0; overflow:hidden;
+  pointer-events:none;
+}
+
+/* 图片层：贴右下角、高度撑满、宽 auto；mask 与 brightness 全由 JS 按参数驱动。
+   用 background 图（同 demo2 的 #bg），right bottom / auto 100% 保证右锚定、
+   窄高裁左暗景、近方/超宽都不裁脸（根治 cover 裁脸）。 */
+#xc-bg-img{
+  position:absolute; right:0; bottom:0;
+  height:100%; width:100%; z-index:0;
+  pointer-events:none;
+  background-repeat:no-repeat;
+  background-position:right bottom;
+  background-size:auto 100%;
+}
+
+/* 融合层：独立一层，不被 mask 影响，左侧把画面"染"进窗口背景色（--bg）。
+   background 渐变由 JS 注入（stops 0/16/34/52/70%，alpha 随 veil 强度）。 */
+#xc-bg-veil{
+  position:absolute; inset:0; z-index:1;
+  pointer-events:none;
+}
+
+/* 浅色模式（§8）：本期仅深色启用，两层整体隐藏；由 JS 据 :root[data-theme] 切换该类。
+   data-theme 在跟随系统时也被 app.js 解析成具体 light/dark，故此判据可靠。 */
+#xc-bg.xc-light{ display:none; }
+
+/* ===========================================================================
+ * P5 编辑器浮层（仿 warp #warpmask/#warppool 的遮罩+居中模态；颜色全走变量）
+ * ===========================================================================*/
+#xbgmask{position:fixed; inset:0; z-index:44; background:rgba(0,0,0,.35);
+  opacity:0; visibility:hidden; transition:opacity .18s}
+#xbgmask.on{opacity:1; visibility:visible}
+#xbgpool{
+  position:fixed; z-index:45; top:50%; left:50%; transform:translate(-50%,-50%);
+  width:min(440px, calc(100vw - 48px)); max-height:min(84vh, 740px);
+  display:none; flex-direction:column; overflow-y:auto;
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 18px 60px rgba(0,0,0,.45); padding:16px 18px;
+}
+#xbgpool.on{display:flex}
+#xbgpool .mp-head{display:flex; align-items:center; gap:10px; margin-bottom:10px}
+#xbgpool .mp-title{flex:1; font-family:var(--font-title); font-weight:600; font-size:var(--fs-body)}
+#xbgpool .mp-head .hc-close{background:var(--raise); color:var(--dim);
+  width:26px; height:26px; border:1px solid var(--line); border-radius:8px; cursor:pointer}
+#xbgpool .mp-head .hc-close:hover{color:var(--text); background:var(--hover)}
+
+/* 线路页签 */
+.xbg-tabs{display:flex; gap:6px; margin-bottom:8px}
+.xbg-tab{font:inherit; font-size:var(--fs-xsm); padding:6px 16px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--line); background:var(--raise); color:var(--dim)}
+.xbg-tab:hover{color:var(--text); background:var(--hover)}
+.xbg-tab.on{color:var(--accent); border-color:var(--accent); background:transparent; font-weight:600}
+.xbg-hint{font-size:var(--fs-xsm); color:var(--dim); padding:2px 2px 8px; line-height:1.5}
+
+.xbg-body{display:flex; flex-direction:column; gap:4px; padding-bottom:6px}
+.xbg-sec{font-size:var(--fs-xxsm); color:var(--dim2); letter-spacing:.04em; padding:6px 2px 2px}
+
+/* 底图二选一 */
+.xbg-seg{display:flex; gap:8px; padding:0 2px 8px}
+.xbg-opt{flex:1; font:inherit; font-size:var(--fs-xsm); padding:8px 0; border-radius:9px; cursor:pointer;
+  border:1px solid var(--line); background:var(--raise); color:var(--dim)}
+.xbg-opt:hover{color:var(--text); background:var(--hover)}
+.xbg-opt.on{color:var(--accent); border-color:var(--accent); font-weight:600; background:transparent}
+
+/* 滑块行 */
+.xbg-row{display:flex; flex-direction:column; gap:5px; padding:7px 2px}
+.xbg-row label{font-size:var(--fs-xsm); color:var(--dim); display:flex; justify-content:space-between; align-items:baseline}
+.xbg-val{color:var(--text); font-variant-numeric:tabular-nums; font-size:var(--fs-xsm)}
+.xbg-row input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:4px; border-radius:2px;
+  background:var(--line2); outline:none; margin:4px 0}
+.xbg-row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; appearance:none;
+  width:15px; height:15px; border-radius:50%; background:var(--accent); border:none; cursor:pointer}
+.xbg-row input[type=range]::-moz-range-thumb{width:15px; height:15px; border-radius:50%;
+  background:var(--accent); border:none; cursor:pointer}
+.xbg-checkrow{padding-top:9px}
+.xbg-check{flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:var(--fs-xsm); cursor:pointer}
+.xbg-check input{accent-color:var(--accent); width:15px; height:15px; cursor:pointer}
+
+/* 浅色锁定：整块置灰不可编辑 */
+#xbgBody.xbg-locked{opacity:.45; pointer-events:none}
+
+/* 底部操作 */
+#xbgpool .mp-foot{display:flex; align-items:center; gap:8px; margin-top:12px}
+#xbgpool .mp-foot .sp{flex:1}
+#xbgpool .sbtn{font:inherit; font-size:var(--fs-xsm); padding:7px 14px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--line); background:var(--raise); color:var(--text)}
+#xbgpool .sbtn:hover{background:var(--hover)}
+#xbgpool .xbg-save{background:var(--accent); border-color:var(--accent); color:var(--bg); font-weight:600}
+#xbgpool .xbg-save:hover{filter:brightness(1.08)}
+
+/* P6 自定义上传 / autoAccent */
+#xbgpool [hidden]{display:none !important}
+.xbg-up{display:flex; align-items:center; gap:10px; padding:0 2px 6px}
+.xbg-up .sbtn{font:inherit; font-size:var(--fs-xxsm); padding:6px 12px; border-radius:8px; cursor:pointer;
+  border:1px solid var(--line); background:var(--raise); color:var(--text)}
+.xbg-up .sbtn:hover{background:var(--hover)}
+.xbg-upname{font-size:var(--fs-xxsm); color:var(--dim2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.xbg-accent{margin:2px 2px 0}
+.xbg-check input:disabled + *{cursor:default}
+.xbg-status{color:var(--accent-text)}

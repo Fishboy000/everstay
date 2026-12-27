@@ -1,0 +1,17 @@
+# 可选：仅语音功能需要，不装则纯文字聊天（核心对话不依赖本文件里的任何包）
+#
+# 运行环境前提（实测）：
+#   - 语音服务 tts_server.py 跑在 WSL2 的 conda 环境里（项目当前是 conda `cosy`）；
+#     Windows 侧的 venv（torch+cpu）跑不了。
+#   - 需要模型权重与参考音频，不在本文件管辖范围。
+#
+# 版本下限按 CosyVoice 官方要求写；本机 WSL 内实际版本未在本轮核对（见报告「拿不准的」）。
+
+numpy>=1.24
+torch>=2.0
+torchaudio>=2.0
+
+# cosyvoice：**没有 PyPI 包**，不要在这里 pip 安装（会解析失败）。
+# 正确做法：git clone CosyVoice 源码仓库 → 在其根目录 `pip install -e .`，
+#           再把 tts_server.py 的 CV_ROOT 指到该目录。
+# cosyvoice

@@ -1,0 +1,43 @@
+#phonemask{position:fixed; inset:0; z-index:46; background:rgba(0,0,0,.35);
+  opacity:0; visibility:hidden; transition:opacity .18s}
+#phonemask.on{opacity:1; visibility:visible}
+#phonepool{
+  position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:340px; max-width:calc(100vw - 40px); max-height:82vh;
+  background:var(--panel); border:1px solid var(--line); border-radius:16px;
+  z-index:46; padding:16px 18px; display:none;
+  box-shadow:0 18px 60px rgba(0,0,0,.45); overflow-y:auto;
+  flex-direction:column;
+}
+#phonepool.on{display:flex}
+#phonepool .mp-head{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+#phonepool .mp-title{flex:1; font-family:var(--font-title); font-weight:600; font-size:var(--fs-body)}
+#phonepool .mp-head .hc-close{position:static; background:var(--raise); color:var(--dim);
+  width:26px; height:26px; border-radius:8px; border:1px solid var(--line); cursor:pointer; line-height:1}
+#phonepool .mp-head .hc-close:hover{color:var(--text); background:var(--hover)}
+#phonepool .pp-status{font-size:var(--fs-sm); color:var(--dim); padding:4px 2px 8px}
+#phonepool .pp-status .pp-live{display:inline-block; width:7px; height:7px; border-radius:50%;
+  background:var(--accent2); margin-right:6px}
+#phonepool .pp-status .pp-off{display:inline-block; width:7px; height:7px; border-radius:50%;
+  background:var(--dim2); margin-right:6px}
+#phonepool .qr-wrap{display:flex; justify-content:center; padding:12px 0 10px}
+#phonepool #qrbox{background:#fff; padding:10px; border-radius:12px;
+  display:inline-block; line-height:0}
+#phonepool .qr-empty{color:#888; font-size:var(--fs-xsm); line-height:1.5; padding:12px 8px}
+#phonepool .qr-url-row{display:flex; align-items:center; gap:8px; margin:4px 0 10px}
+#phonepool .qr-url{flex:1; min-width:0; font-size:var(--fs-xxsm); color:var(--accent2);
+  word-break:break-all; font-variant-numeric:tabular-nums; background:var(--raise);
+  border:1px solid var(--line); border-radius:8px; padding:6px 8px}
+#phonepool .srow{display:flex; align-items:center; gap:8px; font-size:var(--fs-sm); color:var(--text)}
+#phonepool .srow input[type=checkbox]{accent-color:var(--accent); width:15px; height:15px}
+#phonepool .qr-note{font-size:var(--fs-xxsm); color:var(--dim2); margin:8px 2px 2px; line-height:1.6}
+#phonepool .mp-foot{display:flex; align-items:center; gap:8px; margin-top:12px}
+#phonepool .mp-foot .sp{flex:1}
+#phonepool .sbtn{font:inherit; font-size:var(--fs-xsm); padding:7px 14px; border-radius:9px;
+  background:var(--raise); border:1px solid var(--line); color:var(--text); cursor:pointer}
+#phonepool .sbtn:hover{background:var(--hover); color:var(--text)}
+#phonepool .pp-pin-row{display:flex; align-items:center; gap:8px; margin:2px 0 8px}
+#phonepool .pp-pin-label{font-size:var(--fs-xxsm); color:var(--dim2)}
+#phonepool .pp-pin{flex:1; min-width:0; font-size:var(--fs-xxsm); color:var(--text);
+  font-variant-numeric:tabular-nums; letter-spacing:.14em; background:var(--raise);
+  border:1px solid var(--line); border-radius:8px; padding:6px 8px}

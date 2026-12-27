@@ -1,0 +1,27 @@
+      <button class="ibtn" id="bphone" title="小手机" style="display:none">
+        <svg viewBox="0 0 24 24"><path d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4H7zm4 12.5h2v1.5h-2z"/></svg></button>
+
+<div id="warpmask"></div>
+<div id="warppool" role="dialog" aria-label="去那边">
+  <div class="mp-head">
+    <div class="mp-title">去那边</div>
+    <button class="hc-close" id="warpclose" title="关闭 (Esc)">✕</button>
+  </div>
+  <div class="pp-status" id="warpstatus">当前：这边</div>
+  <div class="mp-foot">
+    <button class="sbtn" id="warpgo">前往那边</button>
+  </div>
+</div>
+    <div id="phonefloat" style="display:none">
+      <div class="pf-head">
+        <span class="pf-title">小满 · 小手机</span>
+        <button class="hc-close" id="pfclose" title="关掉小手机">✕</button>
+      </div>
+      <div class="pf-msgs" id="pfmsgs"><div class="col" id="pffeed"></div></div>
+      <div class="pf-bar">
+        <div id="pfinp" contenteditable="true" spellcheck="false" placeholder="在小手机上打字…"></div>
+        <button id="pfsend">
+          <svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"/></svg>发送
+        </button>
+      </div>
+    </div>

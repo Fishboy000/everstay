@@ -1,0 +1,284 @@
+{
+  "provider": "deepseek",
+  "aux_provider": "deepseek",
+  "persona": "_example",
+  "user": {
+    "name": "示例用户",
+    "qq_id": 10000,
+    "profile_line": "喜欢安静看云的普通年轻人"
+  },
+  "timeliness": {
+    "view_enabled": false,
+    "refresh_split_enabled": true,
+    "_note": "R4甲：台账=内部索引+供查询，只做纠错不做替代；R6 分行 prompt 已按 A/B 结果开启（内容层混合行 2/3→0/3）；R5乙锚点现算仍默认关、待在开关 true 时使用"
+  },
+  "bridge_dir": "{ROOT}/NapCat",
+  "qq_aggregate": {
+    "window_seconds": 60,
+    "_note": "QQ 桥消息聚合静默等待（秒，两条 QQ 线共用）：最后一条消息后静默这么久才把这一批打包送大脑。QQ 链路面板可调（30/45/60/90/120/180 秒）；桥按文件 mtime 热读，改完不用重启 bridge。"
+  },
+  "vision": {
+    "enabled": true,
+    "batch_max": 3,
+    "daily_max": 50,
+    "keep_days": 30,
+    "rewatch_window_min": 30,
+    "rewatch_max": 3,
+    "max_file_mb": 15,
+    "_note": "看图（2026-12-26）：QQ 入站照片 → 主模型多模态（仅 mode=online 且 provider.vision=true 才看）。enabled 总开关（热更）；batch_max 一批上限；daily_max 单日上限；keep_days 原图保留天数（brain 每小时清理）；rewatch_window_min/rewatch_max 重看窗口与同图上限；max_file_mb 超过才压到长边 2048。"
+  },
+  "history_dir": "{ROOT}/companion-ui/聊天记录",
+  "poll_interval_idle": 2.0,
+  "poll_interval_active": 0.8,
+  "history_tail": 50,
+  "history_window_h": 12,
+  "main_min_keep": 6,
+  "side_history_tail": 20,
+  "crossline_recent_h": 12,
+  "crossline_recent_max": 5,
+  "reply_style_rules": "on",
+  "proactive": {
+    "enabled": true,
+    "targets": [
+      "10000"
+    ],
+    "window_start": "08:00",
+    "window_end": "23:00",
+    "min_idle_minutes": 30,
+    "min_gap_minutes": 60,
+    "max_per_day": 5,
+    "check_interval_seconds": 180,
+    "history_tail": 41,
+    "max_replies": 2,
+    "state_file": "proactive_state.json",
+    "followup_enabled": true,
+    "followup_min_silence": 5,
+    "followup_max_silence": 15,
+    "followup_chance": 0.5,
+    "boot_cooldown_minutes": 10,
+    "p_floor": 0.03,
+    "p_ceil": 0.3,
+    "ramp_tau": 25,
+    "dedup_similarity": 0.55
+  },
+  "log_file": "brain.log",
+  "memory": {
+    "enabled": true,
+    "archive_file": "{ROOT}/companion-ui/聊天记录/流水/QQ聊天记录.md",
+    "habits_file": "{ROOT}/companion-ui/他/默契.md",
+    "we_file": "{ROOT}/companion-ui/他/我们.md",
+    "promise_file": "{ROOT}/companion-ui/他/约定.md",
+    "told_file": "{ROOT}/companion-ui/他/他说的.md",
+    "memory_file": "{ROOT}/companion-ui/人格示例/记忆/示例记忆.md",
+    "trigger_msgs": 50,
+    "trigger_hours": 6,
+    "section_limit": 15,
+    "small_after_minutes": 15,
+    "small_per_day": 5,
+    "value_keywords": [
+      "考试",
+      "生日",
+      "体检",
+      "复查",
+      "约定",
+      "答应",
+      "承诺",
+      "记得",
+      "别忘",
+      "下周",
+      "周末",
+      "通知",
+      "报名",
+      "面试",
+      "开学",
+      "想你了"
+    ],
+    "block_words": [
+      "戏外",
+      "身份证",
+      "银行卡",
+      "密码",
+      "验证码"
+    ],
+    "importance": {
+      "enabled": true,
+      "min_cats": 2,
+      "strong_per_day": 3
+    },
+    "nickname_map": {
+      "10000": "示例用户"
+    },
+    "midmem_file": "{ROOT}/companion-ui/人格示例/记忆/最近几天.md",
+    "midmem_inject_days": 2,
+    "auto_ingest": {
+      "enabled": true,
+      "apply": true,
+      "min_events": 2,
+      "max_age_hours": 2,
+      "min_interval_minutes": 10,
+      "cap": 30,
+      "size": 10,
+      "min_source_coverage": 0.8,
+      "baseline_on_first": true,
+      "daily_node_quota": 8
+    },
+    "daily_lifecycle": {
+      "enabled": true,
+      "min_sessions": 3,
+      "extend_days": 30
+    },
+    "maintenance": {
+      "enabled": true,
+      "soft_cap": 600,
+      "interval_hours": 24,
+      "daily_grace_days": 7,
+      "trivia_days": 90,
+      "backup_keep_recent": 30,
+      "backup_keep_daily": 14
+    },
+    "weekly": {
+      "enabled": true,
+      "interval_days": 7,
+      "max_gap_days": 7,
+      "min_note_sim": 0.82,
+      "min_title_sim": 0.82
+    },
+    "handnote": {
+      "enabled": true,
+      "interval_days": 7,
+      "recent_days": 14,
+      "max_notes": 2
+    },
+    "llm_maintain": {
+      "enabled": true,
+      "apply": true,
+      "interval_hours": 24,
+      "provider": "aux",
+      "days": 30,
+      "max_nodes": 160,
+      "max_related": 30,
+      "out_dir": "logs/memory_preview",
+      "full_interval_days": 7
+    }
+  },
+  "impression_card": {
+    "enabled": true,
+    "path": "{ROOT}/companion-ui/人格示例/记忆/印象卡.md",
+    "profile_path": "{ROOT}/companion-ui/他/档案.md",
+    "uid": "10000",
+    "nick": "示例用户",
+    "min_interval_h": 6
+  },
+  "cross_world_tail": 8,
+  "voice": {
+    "enabled": false,
+    "base": 0.25,
+    "clamp_lo": 0.02,
+    "clamp_hi": 0.85,
+    "tts_url": "http://127.0.0.1:28123/tts",
+    "tts_timeout_seconds": 60,
+    "state_file": "voice_state.json",
+    "world_weight_online": 1.0,
+    "world_weight_sim_face": 1.0,
+    "world_weight_sim_phone": 1.5,
+    "emotion_judge": {
+      "enabled": true,
+      "timeout_seconds": 5,
+      "fallback_anchor": "平淡",
+      "_note": "2026-10-18 情绪锚点：闸门放行后独立调一次判语气（约 25% 轮次）。超时/解析失败/词越界 → fallback_anchor。enabled=false 则恒用 fallback_anchor（等于关闭情绪，但语音照出）。"
+    },
+    "_note": "阶段4语音闸门（设计=桌面预览\\语音闸门-设计初版.md）。2026-10-10 砍间隔+想听声音：去 min_interval_minutes 与 w_interval，base 0.15→0.25，新增 want_voice 模型判断硬放行（enabled=true 时注入 prompt）。enabled=false 全程文字（fail-safe）。 world_weight_* = 世界权重（语音闸门扩展：online=1.0 不变，sim_phone=1.5 打电话加权，sim_face=1.0；不配=现状）。"
+  },
+  "reply_audit": {
+    "mode": "log",
+    "_note": "产出侧审核（工程 审核函数-20261013）：off/log/fix/reject。阶段一=log（只判定+只记，零行为影响）；阶段二=fix；阶段三才允许 reject。"
+  },
+  "plugins": {
+    "items": {
+      "memory": {
+        "enabled": true,
+        "label": "记忆网络",
+        "icon": "memory",
+        "entry": "plugins/memory/memory.js",
+        "desc": "管理角色的记忆网络，可查看和精修",
+        "off_hint": "关掉后就不能查看和精修角色的记忆了"
+      },
+      "qq": {
+        "enabled": true,
+        "label": "QQ 链路",
+        "icon": "qq",
+        "entry": "plugins/qq/qq.js",
+        "desc": "让角色在 QQ 上跟你聊天",
+        "off_hint": "关掉后 QQ 上就联系不到角色了"
+      },
+      "warp": {
+        "enabled": true,
+        "label": "去那边",
+        "icon": "warp",
+        "entry": "plugins/warp/warp.js",
+        "desc": "打开世界面板，一键前往 / 返回那边",
+        "off_hint": "关掉后人物卡上不再显示前往那边的入口"
+      },
+      "phone": {
+        "enabled": true,
+        "label": "手机端",
+        "icon": "phone",
+        "entry": "plugins/phone/phone.js",
+        "desc": "让手机连进这个窗口",
+        "off_hint": "关掉后手机就连不上了"
+      },
+      "background": {
+        "enabled": true,
+        "label": "聊天背景",
+        "icon": "background",
+        "entry": "plugins/background/background.js",
+        "desc": "自定义聊天背景，上传图片自动适配配色",
+        "off_hint": "关掉后恢复默认界面背景",
+        "config": {
+          "online": {
+            "source": "builtin",
+            "image": "assets/online.png",
+            "peak": 0.82,
+            "start": 0.18,
+            "veil": 1,
+            "vmask": true,
+            "brightness": 0.85,
+            "autoAccent": false,
+            "palette": null
+          },
+          "offline": {
+            "source": "builtin",
+            "image": "assets/offline.png",
+            "peak": 0.82,
+            "start": 0.18,
+            "veil": 1,
+            "vmask": true,
+            "brightness": 0.85,
+            "autoAccent": false,
+            "palette": null
+          }
+        }
+      }
+    },
+    "order": [
+      "warp",
+      "background",
+      "qq",
+      "phone",
+      "memory"
+    ]
+  },
+  "assets": {
+    "image_lib_dir": "{ROOT}/素材库"
+  },
+  "qq": {
+    "napcat_account": "10000"
+  },
+  "location": {
+    "name": "示例城市",
+    "lat": 39.9042,
+    "lon": 116.4074,
+    "areaid": "101010100",
+    "wttr_city": "Beijing"
+  }
+}

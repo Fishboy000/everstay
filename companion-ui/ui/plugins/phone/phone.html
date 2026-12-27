@@ -1,0 +1,26 @@
+    <div id="phonemask"></div>
+    <div id="phonepool" role="dialog" aria-label="手机端">
+      <div class="mp-head">
+        <div class="mp-title">手机端</div>
+        <button class="hc-close" id="phoneclose" title="关闭 (Esc)">✕</button>
+      </div>
+      <div class="pp-status" id="phonestatus">加载中…</div>
+      <div class="pp-divide">扫码访问（手机连同一 WiFi / 热点）</div>
+      <div class="qr-wrap"><div id="qrbox"></div></div>
+      <div class="qr-url-row">
+        <span class="qr-url" id="qrurl">…</span>
+        <button class="sbtn" id="qrcopy" title="复制地址">复制地址</button>
+      </div>
+      <label class="srow"><input type="checkbox" id="pmmobile"> 启用手机端（局域网可访问）</label>
+      <div class="qr-note">手机用相机扫上面二维码即可进聊天页。<br>连不上：多半是卡巴斯基拦了局域网入站。</div>
+      <div class="pp-pin-row">
+        <span class="pp-pin-label">手机 PIN</span>
+        <span class="pp-pin" id="pinval">—</span>
+        <button class="sbtn" id="pincopy" title="复制 PIN">复制</button>
+      </div>
+      <div class="mp-foot">
+        <button class="sbtn" id="phonerefresh">刷新</button>
+        <span class="sp"></span>
+        <button class="sbtn" id="phoneopen">打开页面 ↗</button>
+      </div>
+    </div>

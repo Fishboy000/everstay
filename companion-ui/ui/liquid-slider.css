@@ -1,0 +1,157 @@
+/* ===== 液态滑块（2026-11-09） =====
+ * 适用范围：设置·语音三滑块、大脑参数·温度、背景插件四滑块。
+ * 原生 input[type=range] 保留交互 / 键盘 / 无障碍；视觉层由 .lq 提供。
+ * 位置动效（轨道填充 / 滑块）共用 --lq-dur 与 --lq-ease；
+ * --lq-dur 派生自唯一的时长源 --lq-t，拖动中由 JS 挂 .lq-drag 压到 0ms（纯跟手）。
+ * 气泡显隐独立走 --lq-fade（同样派生自 --lq-t，但不被拖动归零），
+ * 否则淡入会在拖动中被压成 0ms；滞留时长由 --lq-hold 控制。
+ */
+
+.lq{
+  --lq-p: 0;                 /* 0..1，当前值在 min..max 的比例 */
+  --lq-travel: 0px;          /* 滑块可用行程（由 JS 量宽后写入） */
+  --lq-t: 190ms;             /* 唯一时长源：所有动效从这里派生 */
+  --lq-dur: var(--lq-t);     /* 填充/滑块跟随；拖动中归零 */
+  --lq-fade: var(--lq-t);    /* 气泡淡入淡出；不随拖动归零 */
+  --lq-hold: 900ms;          /* 松手后气泡滞留时长（JS 读取此变量） */
+  --lq-ease: cubic-bezier(.22,.61,.36,1);  /* 所有动效共用的曲线 */
+  --lq-clamp: 22px;          /* 气泡左右安全边，防到边被裁 */
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 36px;
+  min-width: 0;
+  box-sizing: border-box;
+  touch-action: none;        /* 拖滑块时不让页面滚动抢手势 */
+}
+
+/* 拖动中 / 程序化回填：立即到位，不产生追赶动画 */
+.lq.lq-drag,
+.lq.lq-instant{ --lq-dur: 0ms; }
+
+.lq-rail,
+.lq-fill{
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  bottom: 6px;
+  height: 4px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+.lq-rail{ background: var(--line2, rgba(255,255,255,.11)); }
+
+.lq-fill{
+  background: linear-gradient(90deg, var(--accent-deep, #1c7f4d), var(--accent2, #3fd68a));
+  transform: scaleX(var(--lq-p));
+  transform-origin: left center;
+  transition: transform var(--lq-dur) var(--lq-ease);
+  will-change: transform;
+}
+
+.lq-thumb{
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 14px;
+  height: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--panel, #1c1d22);
+  border-radius: 50%;
+  background: var(--accent, #2eb872);
+  box-shadow: 0 0 0 3px var(--accent-soft, rgba(46,184,114,.10)),
+              0 2px 6px rgba(0,0,0,.45);
+  pointer-events: none;
+  transform: translateX(calc(var(--lq-p) * var(--lq-travel)));
+  transition: transform var(--lq-dur) var(--lq-ease);
+  will-change: transform;
+}
+
+.lq-bubble{
+  position: absolute;
+  bottom: 18px;
+  left: clamp(
+    var(--lq-clamp),
+    calc(7px + var(--lq-p) * 100% - var(--lq-p) * 14px),
+    calc(100% - var(--lq-clamp))
+  );
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  height: 18px;
+  line-height: 16px;
+  padding: 0 6px;
+  border: 1px solid var(--line2, rgba(255,255,255,.11));
+  border-radius: 9px;
+  background: var(--raise, #2a2c33);
+  color: var(--text, #e9eaec);
+  font-size: var(--fs-xxsm, 11px);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(0,0,0,.35);
+  opacity: 0;                /* 平时不显示，拖动/键盘时才出现 */
+  visibility: hidden;        /* display 不能过渡，用 visibility + opacity */
+  pointer-events: none;      /* 绝不挡指针 */
+  transition: left var(--lq-dur) var(--lq-ease),
+              opacity var(--lq-fade) var(--lq-ease),
+              visibility 0s linear var(--lq-fade);  /* 淡出结束后才真正隐藏 */
+}
+
+.lq.lq-bubble-on .lq-bubble{
+  opacity: 1;
+  visibility: visible;
+  transition: left var(--lq-dur) var(--lq-ease),
+              opacity var(--lq-fade) var(--lq-ease),
+              visibility 0s linear 0s;              /* 出现时立即可见，只淡 opacity */
+}
+
+/* 原数值显示移到滑块上方后，旧的重复读数收起来 */
+#setpanel .vrow > .vval,
+#parampool #ptempv,
+.xbg-row > label .xbg-val{ display: none; }
+
+.lq:focus-within .lq-rail{
+  box-shadow: 0 0 0 3px var(--accent-ring-glow, rgba(46,184,114,.22));
+}
+
+/* 原生 range 只做透明交互层；所有可见部分由上层的 rail/fill/thumb 画 */
+.lq > .lq-native[type="range"]{
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.lq > .lq-native[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.lq > .lq-native[type="range"]::-moz-range-thumb{
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+
+/* 原布局只有 input 这个 flex / 块级子项，换成 .lq 后由它占位 */
+#setpanel .vrow > .lq{ flex: 1 1 auto; min-width: 0; }
+#parampool .lq{ margin: 6px 0 2px; }
+.xbg-row .lq{ margin: 4px 0 0; }
+
+@media (prefers-reduced-motion: reduce){
+  .lq{ --lq-dur: 0ms; --lq-fade: 0ms; }  /* 位移与显隐都无动画；滞留仍生效 */
+}

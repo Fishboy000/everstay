@@ -1,0 +1,31 @@
+# ============================================================
+# AI 陪伴引擎 · .gitattributes
+#
+# 统一换行处理：仓库内一律 LF，检出时由 core.autocrlf 适配 Windows。
+# 目的：避免「LF will be replaced by CRLF」警告，以及
+#       跨机器协作时的整文件换行差异（diff 全文变红）。
+# ============================================================
+
+* text=auto eol=lf
+
+# Windows 批处理必须 CRLF，否则双击运行会出问题
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+# vbs 是 UTF-16LE（含 BOM），绝不能做文本换行转换：
+# text eol=crlf 会按字节把 0A 改成 0D 0A，破坏 16 位对齐，文件从 810B 变 817B，
+# WSH 直接报 800A0408「无效字符」（2026-12-08 小号打不开就是这个原因）
+*.vbs -text
+
+# 二进制资源（不做换行转换）
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.zip binary
+*.exe binary
+*.db binary
+*.mp3 binary
+*.wav binary

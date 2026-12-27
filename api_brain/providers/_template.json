@@ -1,0 +1,12 @@
+{
+  "name": "_template",
+  "label": "Provider 插件模板（复制此文件改名为你的 provider 名）",
+  "type": "openai_compatible",
+  "base_url": "https://你的API地址/v1",
+  "api_key": "",
+  "api_key_env": "",
+  "model": "模型名",
+  "temperature": 0.9,
+  "max_tokens": 600,
+  "notes": "api_key 直接填密钥；或填 api_key_env=环境变量名（优先）。OpenAI 兼容接口通用。"
+}

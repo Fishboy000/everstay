@@ -1,0 +1,21 @@
+# 项目元数据（本批次只写元数据，不做包化：不配 build-system、不建 __init__.py、不支持 pip install -e .）
+
+[project]
+name = "companion-ui"
+version = "0.1.0"
+description = "AI 陪伴引擎（核心：引擎 + pywebview 桌面端 + 手机端 + 示例角色 + 天气）"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "pywebview>=5.0",
+    "cnlunar>=0.2.4",
+]
+
+[project.optional-dependencies]
+# 对应 requirements-voice.txt；cosyvoice 无 PyPI 包，需源码安装，故不列入
+voice = [
+    "numpy>=1.24",
+    "torch>=2.0",
+    "torchaudio>=2.0",
+]

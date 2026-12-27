@@ -1,0 +1,1951 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>初始化 · AI 伴侣</title>
+<style>
+:root{
+  --bg:#15161a; --panel:#1c1d22; --panel2:#22242a; --raise:#2a2c33;
+  --line:rgba(255,255,255,.065); --line2:rgba(255,255,255,.11);
+  --text:#e9eaec; --dim:#9ba1a8; --dim2:#6d747c;
+  --accent:#2eb872; --accent2:#3fd68a; --accent-deep:#1c7f4d;
+  --accent-soft:rgba(46,184,114,.10); --accent-line:rgba(46,184,114,.24);
+  --accent-text:#6fe0a6; --accent-glow:rgba(63,214,138,.9);
+  --accent-ring-glow:rgba(46,184,114,.22);
+  --accent-btn:linear-gradient(140deg,var(--accent),var(--accent-deep));
+  --danger:#e05c5c;
+  /* 引导助手（设置向导）自己的强调色：蓝，和伴侣聊天的绿区分开 */
+  --guide:#6ea8ff; --guide-deep:#2f5bb7; --guide-soft:rgba(110,168,255,.08); --guide-line:rgba(110,168,255,.26); --guide-text:#9cc0fb;
+  /* 暗色细滚动条（与聊天窗口同一套配色） */
+  --scroll-thumb:rgba(255,255,255,.13); --scroll-thumb-hi:rgba(255,255,255,.26);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+/* ---------- 滚动条：去掉系统白底箭头，换成暗色细条 ---------- */
+*::-webkit-scrollbar{width:10px; height:10px}
+*::-webkit-scrollbar-thumb{
+  background:var(--scroll-thumb); border-radius:8px;
+  border:2px solid transparent; background-clip:content-box;
+}
+*::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hi); background-clip:content-box}
+*::-webkit-scrollbar-thumb:active{background:var(--scroll-thumb-hi); background-clip:content-box}
+*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar-corner{background:transparent}
+*::-webkit-scrollbar-button{display:none; width:0; height:0}
+/* 注意：不要给 html 加标准 scrollbar-color/scrollbar-width —— Chromium 121+ 里标准属性会覆盖上面的
+   ::-webkit-scrollbar 自定义样式，导致预览卡片等内层滚动区又退回系统白底箭头滚动条。 */
+.gd-ticket pre::-webkit-scrollbar{width:8px; height:8px}
+html,body{height:100%}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:'Microsoft YaHei','PingFang SC',system-ui,sans-serif;
+  font-size:14px; line-height:1.6;
+  -webkit-font-smoothing:antialiased; user-select:none;
+  display:flex; flex-direction:column; overflow:hidden;
+}
+/* ---------- 标题栏 ---------- */
+.titlebar{
+  height:44px; flex:0 0 44px; display:flex; align-items:center;
+  padding:0 14px 0 18px; background:rgba(21,22,26,.6);
+  border-bottom:1px solid var(--line);
+  cursor:move;
+}
+.brand{display:flex;align-items:center;gap:9px;font-size:13px;color:var(--dim);letter-spacing:.3px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--accent);box-shadow:0 0 10px var(--accent-glow)}
+.brand b{color:var(--text);font-weight:600}
+.spacer{flex:1}
+.tb-btn{
+  width:30px;height:30px;border:none;border-radius:8px;background:transparent;
+  color:var(--dim);font-size:18px;line-height:1;cursor:pointer;display:flex;
+  align-items:center;justify-content:center;transition:.15s;
+}
+.tb-btn:hover{background:var(--raise);color:var(--text)}
+/* 无边框窗口的缩放热区（自己画，不依赖系统边框） */
+#sz{position:fixed;inset:0;z-index:60;pointer-events:none}
+#sz .sz-h{position:absolute;pointer-events:auto}
+#sz .sz-h[d=s]{left:12px;right:12px;bottom:0;height:7px;cursor:s-resize}
+#sz .sz-h[d=e]{top:14px;bottom:14px;right:0;width:7px;cursor:e-resize}
+#sz .sz-h[d=w]{top:14px;bottom:14px;left:0;width:7px;cursor:w-resize}
+#sz .sz-h[d=ne]{top:0;right:0;width:16px;height:16px;cursor:ne-resize}
+#sz .sz-h[d=nw]{top:0;left:0;width:16px;height:16px;cursor:nw-resize}
+#sz .sz-h[d=se]{bottom:0;right:0;width:18px;height:18px;cursor:se-resize}
+#sz .sz-h[d=sw]{bottom:0;left:0;width:18px;height:18px;cursor:sw-resize}
+body.sz-ing, body.sz-ing *{cursor:inherit !important; user-select:none !important}
+
+/* ---------- 外壳：左侧板块导航 + 右侧内容 ---------- */
+.shell{flex:1; display:flex; min-height:0}
+.side{
+  flex:0 0 186px; border-right:1px solid var(--line); background:rgba(28,29,34,.55);
+  padding:14px 10px; overflow-y:auto;
+}
+.side .side-h{font-size:11px;color:var(--dim2);letter-spacing:1px;padding:4px 10px 8px}
+.side-item{
+  display:flex; align-items:center; gap:9px; padding:8px 10px; border-radius:9px;
+  color:var(--dim); font-size:12.5px; cursor:pointer; transition:.15s; margin-bottom:2px;
+  white-space:nowrap;
+}
+.side-item:hover{background:var(--raise); color:var(--text)}
+.side-item .cir{
+  width:22px;height:22px;flex:0 0 22px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--line2);color:var(--dim2);font-size:11px;font-weight:600;background:var(--panel);
+}
+.side-item.on{background:var(--accent-soft); color:var(--text)}
+.side-item.on .cir{border-color:var(--accent); color:#0c1410; background:var(--accent)}
+.side-item.is-done .cir{border-color:var(--accent-line); color:var(--accent-text); background:var(--accent-soft)}
+.side-item.is-done{color:var(--dim)}
+
+.main{flex:1; overflow-y:auto; padding:22px 28px 18px; min-width:0}
+.card{
+  background:var(--panel); border:1px solid var(--line); border-radius:14px;
+  padding:22px 24px;
+}
+
+/* 欢迎页 */
+.hero{text-align:center;padding:16px 0 6px}
+.hero .emblem{
+  width:74px;height:74px;margin:0 auto 18px;border-radius:22px;
+  background:var(--accent-btn);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 30px rgba(46,184,114,.35);
+}
+.hero h1{font-size:23px;font-weight:600;margin-bottom:8px;letter-spacing:.5px}
+.hero p{color:var(--dim);font-size:13.5px;max-width:540px;margin:0 auto;line-height:1.75}
+.hero .hint-list{margin:20px auto 0;max-width:480px;text-align:left}
+.hero .hint-list li{list-style:none;display:flex;gap:10px;align-items:flex-start;padding:6px 0;color:var(--dim);font-size:12.5px}
+.hero .hint-list li .k{color:var(--accent-text);flex:0 0 66px;font-weight:600}
+.hero .howto{
+  margin:18px auto 0;max-width:480px;text-align:left;padding:12px 16px;border-radius:10px;
+  background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--dim);font-size:12.5px;line-height:1.8;
+}
+.hero .howto b{color:var(--accent-text)}
+
+/* 标题 */
+.sec-title{font-size:16.5px;font-weight:600;margin-bottom:4px;letter-spacing:.3px}
+.sec-sub{color:var(--dim);font-size:12.5px;margin-bottom:18px}
+.sub-h{font-size:12.5px;color:var(--dim);margin:20px 0 10px;padding-top:14px;border-top:1px dashed var(--line);display:flex;align-items:center;gap:6px}
+.sub-h b{color:var(--text);font-weight:600}
+
+/* provider 卡片 */
+.prov-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.prov{
+  position:relative;border:1px solid var(--line);border-radius:12px;background:var(--panel2);
+  padding:14px 16px;cursor:pointer;transition:.18s;overflow:hidden;
+}
+.prov:hover{border-color:var(--line2);background:var(--raise)}
+.prov.sel{border-color:var(--accent);background:var(--accent-soft)}
+.prov .pn{font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.prov .pn .free{font-size:10.5px;color:var(--accent-text);background:var(--accent-soft);border:1px solid var(--accent-line);padding:1px 7px;border-radius:20px;font-weight:500}
+.prov .pl{font-size:12px;color:var(--dim);margin:5px 0 9px;line-height:1.5;min-height:36px}
+.prov .pm{font-size:11.5px;color:var(--dim2);display:flex;flex-direction:column;gap:3px}
+.prov .pm span{display:flex;gap:6px;align-items:center}
+.prov .pm code{font-family:Consolas,monospace;color:var(--dim);background:rgba(0,0,0,.25);padding:0 6px;border-radius:5px;font-size:11px}
+.prov .chk{position:absolute;top:10px;right:12px;width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line2);display:flex;align-items:center;justify-content:center;transition:.18s}
+.prov.sel .chk{border-color:var(--accent);background:var(--accent)}
+.prov.sel .chk::after{content:'';width:8px;height:4px;border-left:2px solid #0c1410;border-bottom:2px solid #0c1410;transform:rotate(-45deg) translateY(-1px)}
+
+/* 表单 */
+.field{margin-bottom:15px}
+.field label{display:block;font-size:12.5px;color:var(--dim);margin-bottom:7px}
+.field label .req{color:var(--accent-text)}
+.field label .opt{color:var(--dim2);font-size:11.5px;margin-left:4px}
+.input{
+  width:100%;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;
+  color:var(--text);font-size:13.5px;padding:10px 13px;outline:none;transition:.15s;
+  font-family:inherit; user-select:text;
+}
+.input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-ring-glow)}
+.input::placeholder{color:var(--dim2)}
+textarea.input{resize:vertical;min-height:62px;line-height:1.6}
+.keywrap{position:relative}
+.keywrap .input{padding-right:44px}
+.keywrap .eye{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:34px;height:34px;border:none;background:transparent;color:var(--dim2);cursor:pointer;border-radius:8px;font-size:15px}
+.keywrap .eye:hover{color:var(--text);background:var(--raise)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+/* 并排字段：标签文字长短不一（会换 1~2 行）时，让输入框/按钮底部对齐，不跟着标签高低歪掉 */
+.row2 > .field, .row3 > .field{display:flex;flex-direction:column}
+.row2 > .field > label, .row3 > .field > label{flex:1 0 auto}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:9px;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);color:var(--dim);cursor:pointer;font-size:13px;transition:.15s;font-family:inherit}
+.seg button.sel{border-color:var(--accent);color:var(--text);background:var(--accent-soft)}
+.note{font-size:12px;color:var(--dim2);margin-top:8px;line-height:1.6}
+/* 2026-12-27 世界形态二选一卡片 */
+.wmode-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:4px}
+.wmode-card{position:relative;display:block;padding:11px 13px 11px 34px;border:1px solid var(--line);border-radius:11px;background:var(--panel2);cursor:pointer;transition:border-color .15s,background .15s}
+.wmode-card:hover{border-color:var(--line2)}
+.wmode-card.on{border-color:var(--accent);background:var(--accent-soft)}
+.wmode-card input{position:absolute;left:13px;top:15px;margin:0;accent-color:var(--accent)}
+.wmode-t{font-size:13px;font-weight:600;color:var(--text)}
+.wmode-d{font-size:12px;color:var(--dim);line-height:1.55;margin-top:4px}
+.note b{color:var(--dim)}
+
+/* ===== 引导助手聊天气泡 =====
+   专门属于「初始化引导助手」：独立命名（gd-*）、蓝色系、左侧带「引」字头像；
+   不复用伴侣聊天窗口的 .row/.bbl 气泡类名和配色（那是绿色、伴侣口吻）。 */
+.gd-chat{display:flex;flex-direction:column;gap:14px;margin-top:6px}
+.gd-row{display:flex;gap:10px;align-items:flex-start;animation:gdin .22s ease-out}
+@keyframes gdin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.gd-row.me{flex-direction:row-reverse}
+.gd-ava{
+  width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:700;background:linear-gradient(145deg,#4a7fe0,var(--guide-deep));color:#fff;
+  box-shadow:0 4px 14px rgba(74,127,224,.28);
+}
+.gd-row.me .gd-ava{background:var(--raise);color:var(--dim);box-shadow:none;border:1px solid var(--line2);font-weight:600}
+.gd-col{max-width:86%;min-width:0}
+.gd-name{font-size:11px;color:var(--guide-text);margin:0 0 4px 2px;letter-spacing:.2px}
+.gd-row.me .gd-name{text-align:right;color:var(--dim2);margin-right:2px}
+.gd-bubble{
+  padding:10px 14px;border-radius:4px 14px 14px 14px;
+  background:#1d2434;border:1px solid var(--guide-line);color:var(--text);
+  font-size:13px;line-height:1.75;user-select:text;white-space:pre-wrap;word-break:break-word;
+}
+.gd-row.me .gd-bubble{
+  border-radius:14px 4px 14px 14px;background:var(--raise);border-color:var(--line2);
+}
+.gd-bubble.gd-err{background:rgba(224,92,92,.08);border-color:rgba(224,92,92,.3);color:#f0a0a0}
+.gd-typing{color:var(--dim);font-size:12.5px;display:flex;align-items:center;gap:8px}
+.gd-typing .dots{display:inline-flex;gap:3px}
+.gd-typing .dots i{width:5px;height:5px;border-radius:50%;background:var(--guide);display:inline-block;animation:gdblink 1.1s infinite ease-in-out}
+.gd-typing .dots i:nth-child(2){animation-delay:.18s}
+.gd-typing .dots i:nth-child(3){animation-delay:.36s}
+@keyframes gdblink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.gd-ticket{margin-top:10px;border:1px dashed var(--guide-line);border-radius:10px;background:rgba(0,0,0,.22);overflow:hidden}
+.gd-ticket-h{display:flex;align-items:center;gap:8px;padding:6px 11px;font-size:11px;color:var(--guide-text);background:var(--guide-soft);border-bottom:1px solid var(--guide-line)}
+.gd-ticket-h .v{margin-left:auto;color:var(--dim2)}
+.gd-ticket pre{margin:0;padding:12px 14px;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:12.5px;line-height:1.85;color:var(--text);user-select:text;max-height:300px;overflow-y:auto}
+.gd-note{margin-top:8px;padding:7px 10px;border-radius:8px;font-size:11.5px;line-height:1.6;background:rgba(224,180,92,.1);border:1px solid rgba(224,180,92,.28);color:#e5c47e}
+.gd-actions{margin-top:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.gd-confirm{
+  padding:6px 14px;font-size:12px;border-radius:8px;border:none;cursor:pointer;font-family:inherit;font-weight:600;
+  background:linear-gradient(145deg,#4a7fe0,var(--guide-deep));color:#fff;box-shadow:0 3px 12px rgba(74,127,224,.25);
+}
+.gd-confirm:hover{filter:brightness(1.1)}
+.gd-confirm:disabled{opacity:.5;cursor:not-allowed}
+.gd-ghost{
+  padding:6px 12px;font-size:12px;border-radius:8px;cursor:pointer;font-family:inherit;
+  background:transparent;border:1px solid var(--line2);color:var(--dim);
+}
+.gd-ghost:hover{color:var(--text);border-color:var(--guide-line);background:rgba(255,255,255,.03)}
+.gd-done-tag{
+  display:inline-flex;align-items:center;gap:5px;margin-top:8px;padding:3px 9px;border-radius:20px;
+  font-size:11px;color:var(--accent-text);background:var(--accent-soft);border:1px solid var(--accent-line);
+}
+.gd-tip{font-size:11.5px;color:var(--dim2)}
+
+/* 引导输入区 */
+.gd-composer{margin-top:16px;padding:14px;border:1px dashed var(--line2);border-radius:12px;background:var(--panel2)}
+.gd-composer .adj-h{font-size:12.5px;color:var(--dim);margin-bottom:8px}
+.gd-composer .adj-h b{color:var(--text)}
+.adjust-row{display:flex;gap:10px;align-items:stretch}
+.adjust-row .input{flex:1}
+.adjust-row .btn-sm{flex:0 0 auto;white-space:nowrap}
+.hidden{display:none !important}
+
+/* 开关 */
+.switch{
+  position:relative; width:40px; height:22px; flex:0 0 40px; border-radius:20px;
+  border:1px solid var(--line2); background:var(--panel2); cursor:pointer; transition:.18s;
+}
+.switch::after{
+  content:''; position:absolute; left:3px; top:2.5px; width:15px; height:15px; border-radius:50%;
+  background:var(--dim2); transition:.18s;
+}
+.switch.on{border-color:var(--accent); background:var(--accent-soft)}
+.switch.on::after{left:20px; background:var(--accent)}
+.sw-row{display:flex;align-items:center;gap:12px;padding:9px 0}
+.sw-row .sw-t{flex:1;font-size:13px;color:var(--text)}
+.sw-row .sw-d{font-size:11.5px;color:var(--dim2);margin-top:1px;line-height:1.5}
+.sw-list{border:1px solid var(--line);border-radius:12px;padding:4px 14px;background:var(--panel2)}
+.sw-list .sw-row + .sw-row{border-top:1px solid var(--line)}
+
+/* 预览（行内小提示） */
+.preview{margin-top:10px;padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.18);border:1px dashed var(--line2);font-size:12.5px;color:var(--dim);line-height:1.7}
+.preview b{color:var(--accent-text)}
+
+/* 高级折叠 */
+.adv{margin-top:4px}
+.adv .adv-head{display:flex;align-items:center;gap:6px;color:var(--dim2);font-size:12.5px;cursor:pointer;user-select:none;padding:4px 0}
+.adv .adv-head:hover{color:var(--dim)}
+.adv .adv-head .tri{transition:.18s;font-size:10px}
+.adv.open .adv-head .tri{transform:rotate(90deg)}
+.adv .adv-body{display:none;padding-top:12px}
+.adv.open .adv-body{display:block}
+
+/* 底部按钮 */
+.footer{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:13px 28px 18px;border-top:1px solid var(--line)}
+.btn{
+  padding:11px 22px;border-radius:10px;border:none;cursor:pointer;font-size:13.5px;
+  font-family:inherit;font-weight:600;transition:.18s;letter-spacing:.3px;
+}
+.btn-ghost{background:transparent;border:1px solid var(--line2);color:var(--dim)}
+.btn-ghost:hover{color:var(--text);border-color:var(--line2);background:var(--raise)}
+.btn-primary{background:var(--accent-btn);color:#fff;box-shadow:0 4px 16px rgba(46,184,114,.3)}
+.btn-primary:hover{filter:brightness(1.08)}
+.btn-primary:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.btn-wide{flex:1}
+.btn-sm{padding:8px 16px;border-radius:9px;border:none;cursor:pointer;font-size:12.5px;font-family:inherit;font-weight:600;transition:.18s}
+.btn-sm:disabled{opacity:.5;cursor:not-allowed}
+.btn-guide{background:linear-gradient(145deg,#4a7fe0,var(--guide-deep));color:#fff;box-shadow:0 4px 14px rgba(74,127,224,.28)}
+.btn-guide:hover{filter:brightness(1.08)}
+.link-btn{background:none;border:none;color:var(--dim2);font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit;padding:4px 2px}
+.link-btn:hover{color:var(--dim)}
+
+/* 完成页 */
+.done{text-align:center;padding:26px 0 8px}
+.done .ok{
+  width:82px;height:82px;margin:0 auto 22px;border-radius:50%;
+  background:var(--accent-btn);display:flex;align-items:center;justify-content:center;
+  box-shadow:0 8px 34px rgba(46,184,114,.4);animation:pop .45s cubic-bezier(.2,.9,.3,1.4);
+}
+@keyframes pop{0%{transform:scale(.5);opacity:0}100%{transform:scale(1);opacity:1}}
+.done h1{font-size:22px;margin-bottom:10px}
+.done .summary{color:var(--dim);font-size:13px;line-height:2;margin:0 auto;max-width:520px;text-align:left;
+  background:rgba(0,0,0,.16);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+.done .summary .k{color:var(--dim2);display:inline-block;min-width:74px}
+.done .summary b{color:var(--accent-text);font-weight:600}
+.done .tip{color:var(--dim2);font-size:12px;margin-top:16px}
+
+/* 错误提示 */
+.err{
+  display:none;margin-top:14px;padding:11px 14px;border-radius:10px;font-size:12.5px;
+  background:rgba(224,92,92,.1);border:1px solid rgba(224,92,92,.3);color:#f0a0a0;line-height:1.6;
+}
+.err.show{display:block}
+
+
+/* ===== 引导板块：左预览（可改，常驻）+ 右讨论 ===== */
+.gd-work{display:flex;gap:16px;align-items:stretch;min-height:520px}
+.gd-pane{flex:1;min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;background:var(--panel2);overflow:hidden}
+.gd-pane.pv-pane{flex:1.06;border-color:var(--guide-line);background:rgba(0,0,0,.18)}
+.gd-pane.chat-pane{flex:1}
+.pv-top{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--dim);background:rgba(255,255,255,.02);flex:0 0 auto}
+.pv-title{color:var(--text);font-weight:600;font-size:13px;white-space:nowrap;flex:0 0 auto}
+.pv-badge{font-size:10.5px;padding:1px 7px;border-radius:20px;border:1px solid var(--line2);color:var(--dim2);font-weight:400;white-space:nowrap;flex:0 0 auto}
+.pv-badge.blue{color:var(--guide-text);border-color:var(--guide-line);background:var(--guide-soft)}
+.pv-ver{margin-left:auto;font-size:11px;color:var(--dim2);white-space:nowrap;flex:0 0 auto}
+.gd-edit{
+  flex:1;width:100%;min-height:430px;max-height:calc(100vh - 268px);resize:none;border:none;outline:none;
+  background:transparent;color:var(--text);font-family:'Microsoft YaHei','PingFang SC',system-ui,sans-serif;
+  font-size:12.8px;line-height:1.85;padding:14px 16px;user-select:text;white-space:pre-wrap;overflow-y:auto;
+}
+.gd-edit:focus{background:rgba(110,168,255,.03);box-shadow:inset 0 0 0 1px rgba(110,168,255,.18)}
+.pv-foot{display:flex;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line);background:rgba(255,255,255,.02);flex:0 0 auto}
+.pv-status{font-size:11.5px;color:var(--dim2);flex:1;line-height:1.55;min-width:0}
+.pv-status.ok{color:var(--accent-text)}
+.pv-status.edit{color:#e5c47e}
+.gd-btn{
+  padding:8px 16px;border-radius:9px;border:none;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:600;
+  background:linear-gradient(145deg,#4a7fe0,var(--guide-deep));color:#fff;box-shadow:0 4px 14px rgba(74,127,224,.28);
+  flex:0 0 auto;white-space:nowrap;transition:.15s;
+}
+.gd-btn:hover{filter:brightness(1.08)}
+.gd-btn:disabled{opacity:.5;cursor:not-allowed;box-shadow:none}
+.chat-pane .gd-chat{flex:1;margin:0;padding:14px;overflow-y:auto;max-height:calc(100vh - 356px);min-height:220px}
+.chat-pane .gd-composer{
+  margin:0;border:none;border-top:1px solid var(--line);border-radius:0;background:transparent;
+  padding:12px 14px;flex:0 0 auto;
+}
+.chat-pane .gd-composer .pv-sub{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.chat-pane .gd-composer .pv-tip{font-size:11px;color:var(--dim2);flex:1;min-width:140px}
+.gd-updated{margin-top:6px;font-size:11px;color:var(--guide-text);opacity:.85}
+@media (max-width: 860px){
+  .gd-work{flex-direction:column}
+  .gd-edit{max-height:320px;min-height:240px}
+  .chat-pane .gd-chat{max-height:300px}
+}
+
+
+/* ===== 预览：编辑文本 / 修改对照（git 风格红绿增删） ===== */
+.pv-tabs{display:flex;gap:3px;margin-left:8px;flex:0 0 auto;flex-wrap:nowrap;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:8px;padding:2px}
+.pv-tab{border:none;background:transparent;color:var(--dim2);font-family:inherit;font-size:11px;padding:3px 9px;border-radius:6px;cursor:pointer;white-space:nowrap;transition:.12s}
+.pv-tab:hover{color:var(--text)}
+.pv-tab.is-on{background:var(--guide-soft);color:var(--guide-text);border:1px solid var(--guide-line)}
+.pv-tab:disabled{opacity:.32;cursor:not-allowed}
+.pv-diff{flex:1;min-height:430px;max-height:calc(100vh - 268px);overflow-y:auto;padding:8px 0;font-size:12.4px;line-height:1.8;color:rgba(232,234,240,.78);background:transparent}
+.df-h{display:flex;align-items:center;gap:8px;padding:2px 14px 8px;font-size:11px;border-bottom:1px dashed var(--line);margin-bottom:6px;flex-wrap:wrap}
+.df-stat{font-family:Consolas,monospace;font-weight:700;padding:0 6px;border-radius:5px}
+.df-stat.add{color:#7ee787;background:rgba(63,185,80,.14)}
+.df-stat.del{color:#ffa198;background:rgba(248,81,73,.14)}
+.df-hint{color:var(--dim2);flex:1;min-width:120px}
+.df-line{display:flex;align-items:flex-start;padding:0 10px 0 0;border-left:3px solid transparent;white-space:pre-wrap;word-break:break-word;min-height:1.8em}
+.df-gut{flex:0 0 22px;text-align:center;font-family:Consolas,monospace;font-size:11.5px;opacity:.75;user-select:none}
+.df-txt{flex:1;min-width:0}
+.df-ctx{color:rgba(232,234,240,.72)}
+.df-ctx .df-gut{opacity:.3}
+.df-add{background:rgba(63,185,80,.10);border-left-color:#3fb950;color:#c9f7cf}
+.df-add .df-gut{color:#7ee787}
+.df-del{background:rgba(248,81,73,.10);border-left-color:#f85149;color:#ffc4be}
+.df-del .df-gut{color:#ffa198}
+.df-del .df-txt{text-decoration:line-through;text-decoration-color:rgba(255,161,152,.45)}
+.df-chg{border-radius:3px;padding:0 1px}
+.df-del .df-chg{background:rgba(248,81,73,.42);text-decoration:none;display:inline-block}
+.df-add .df-chg{background:rgba(63,185,80,.40)}
+
+
+/* ===== 一问一答：快捷选项（含默认选项） ===== */
+.gd-opts{display:flex;flex-wrap:wrap;gap:7px;margin-top:9px}
+.gd-opt{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--guide-line);background:var(--guide-soft);color:var(--guide-text);font-family:inherit;font-size:11.5px;line-height:1.5;padding:5px 11px;border-radius:16px;cursor:pointer;text-align:left;transition:.12s;max-width:100%}
+.gd-opt:hover{background:rgba(110,168,255,.26);border-color:var(--guide)}
+.gd-opt.is-default{background:rgba(110,168,255,.2);border-color:var(--guide);font-weight:600}
+.gd-opt-tag{font-size:10px;font-weight:700;background:var(--guide-deep);color:#fff;padding:0 5px;border-radius:4px;line-height:1.55;flex:0 0 auto}
+.gd-opt:disabled{opacity:.45;cursor:not-allowed}
+
+/* loading */
+.spinner{display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-2px;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+  <div class="titlebar">
+    <div class="brand"><span class="dot"></span>初始化 · <b>AI 伴侣开源版</b></div>
+    <div class="spacer"></div>
+    <button class="tb-btn" id="btnClose" title="关闭">✕</button>
+  </div>
+
+  <div class="shell">
+    <div class="side" id="side"></div>
+
+    <div class="main">
+      <!-- 欢迎 -->
+      <div class="card hero" id="scr-welcome">
+        <div class="emblem">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none"><path d="M12 2a10 10 0 0 0-4.2 19.1c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.2-3.4-1.2-.4-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1.1 2.9.8.1-.6.3-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.4 4.7-4.6 5 .4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10 10 0 0 0 12 2z" fill="#fff" opacity=".95"/></svg>
+        </div>
+        <h1>欢迎使用 AI 伴侣</h1>
+        <p>分板块引导你搭好自己的另一半：「TA 是谁」「你们住在什么样的世界」「你怎么称呼」。所有数据只存在你自己的电脑上。</p>
+        <div class="howto">
+          <b>怎么用：</b>③④⑥ 三个设定板块里会有一位蓝色的<b>引导助手</b>陪你聊（它不是你的伴侣，只负责帮你把设定定下来）：进去就开始聊，它一次只问一个小问题，你每答一句，它就立刻把这一块写进左边<b>设定预览</b>（边聊边写）。不想细想也没关系——<b>每个问题的下面都有快捷选项和默认选项</b>，点一下就行，它会结合你的信息、已经定好的设定和合理偏好替你补全。不满意可以直接改左边的字，或者继续跟它说；满意后点<b>「确定，写入设定」</b>才会真正写进设定文件。
+        </div>
+        <ul class="hint-list">
+          <li><span class="k">① 模型服务</span><span>选一个模型服务并填上密钥：DeepSeek / 通义千问 / Kimi / 智谱 / 豆包 / 硅基流动 / OpenAI / OpenRouter，或本地 LM Studio / Ollama，也可自定义任意 OpenAI 兼容接口</span></li>
+          <li><span class="k">② 你的信息</span><span>TA 怎么称呼你、你的一句话简介（可选）</span></li>
+          <li><span class="k">③ 世界观</span><span>先选<b>两个世界 + 一扇门</b>（默认）还是<b>同一个世界</b>，然后跟引导助手一问一答定两边的叫法与氛围（每题都能点默认）</span></li>
+          <li><span class="k">④ 角色设定</span><span>跟引导助手一问一答聊出完整人设（理想型 → 工作生活 → 相识关系 → 说话方式 → 喜好在意的…），边聊边写进左边预览，自动贴合 ③ 的世界形态</span></li>
+          <li><span class="k">⑤ 时间线</span><span>生日 / 入学年份 / 在一起日期（可选，填了自动算年龄、年级、在一起多久）</span></li>
+          <li><span class="k">⑥ 生活词表</span><span>引导助手从角色设定里挑 TA 的专属锚词，问一句写一批，不满意就换（可选，能跳过）</span></li>
+          <li><span class="k">⑦ 偏好与玩法</span><span>主动消息时段与频次、启用哪些玩法插件</span></li>
+        </ul>
+      </div>
+
+      <!-- 1 模型服务 -->
+      <div id="scr-provider" style="display:none">
+        <div class="sec-title">① 模型服务</div>
+        <div class="sec-sub">「TA」的大脑由这个服务驱动；后面引导助手帮你生成设定时也用这个服务。没概念就选第一个（推荐）。</div>
+        <div class="prov-grid" id="provGrid"></div>
+        <div class="note" style="margin-top:10px">列出的服务没你要的？选 <b>自定义（任意 OpenAI 兼容接口）</b> 填 Base URL 和模型名即可；配置都在 <b>api_brain/providers/</b> 里，之后也能手动加减。</div>
+
+        <div class="card" style="margin-top:16px">
+          <div class="field" style="margin-bottom:0">
+            <label>API Key <span class="opt">（本地免费模型可留空）</span></label>
+            <div class="keywrap">
+              <input class="input" id="inpKey" type="password" placeholder="粘贴你的 API Key">
+              <button class="eye" id="btnEye" type="button" title="显示/隐藏">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
+              </button>
+            </div>
+            <div class="note" id="keyHint"></div>
+          </div>
+          <div id="customPanel" class="hidden" style="margin-top:14px;border-top:1px dashed var(--line);padding-top:14px">
+            <div class="row2">
+              <div class="field">
+                <label>Base URL <span class="req">*</span></label>
+                <input class="input" id="inpCustomBase" placeholder="例如 https://你的接口地址/v1">
+              </div>
+              <div class="field">
+                <label>模型名 <span class="req">*</span></label>
+                <input class="input" id="inpCustomModel" placeholder="例如 deepseek-chat / gpt-5.4-mini">
+              </div>
+            </div>
+            <div class="note" style="margin-top:0">接口需兼容 OpenAI 的 <b>/chat/completions</b>（中转站、自建网关都行）；会写入 <b>api_brain/providers/custom.json</b>。</div>
+          </div>
+          <div class="adv" id="advAux">
+            <div class="adv-head"><span class="tri">▶</span>高级：后台记忆用独立模型（可选）</div>
+            <div class="adv-body">
+              <div class="field" style="margin-bottom:0">
+                <label>辅助 Provider 名（留空 = 跟随主模型）</label>
+                <input class="input" id="inpAux" placeholder="例如 deepseek">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="err" id="errProvider"></div>
+      </div>
+
+      <!-- 2 你的信息 -->
+      <div id="scr-user" style="display:none">
+        <div class="sec-title">② 你的信息</div>
+        <div class="sec-sub">这些是「TA 眼中的你」。名字、简介、所在地、身份背景都直接填；留空的会自动补一份普通默认（所在地留空则世界观用虚拟地名），之后随时能改。</div>
+        <div class="card">
+          <div class="row2">
+            <div class="field">
+              <label>你的名字 <span class="opt">（TA 怎么称呼你）</span></label>
+              <input class="input" id="inpUname" placeholder="例如：阿泽（留空 = 默认：你）">
+            </div>
+            <div class="field">
+              <label>你的性别 <span class="opt">（后台会自动对应规则里的「他 / 她」）</span></label>
+              <div class="seg" id="segGender">
+                <button type="button" data-v="男" class="sel">男</button>
+                <button type="button" data-v="女">女</button>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label>你的一句话简介 <span class="opt">（可选，留空自动补）</span></label>
+            <input class="input" id="inpProfile" placeholder="例如：喜欢安静看云的普通年轻人（留空 = 一个普普通通的年轻人，过着寻常的日子）">
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>你所在的地方 / 城市 <span class="opt">（很重要：填了真实城市，世界观按这个城市起地名；留空用虚拟地名）</span></label>
+              <input class="input" id="inpPlace" placeholder="例如：成都 / 杭州（留空 = 虚拟地名）">
+            </div>
+            <div class="field">
+              <label>你的身份 / 背景 <span class="opt">（一句话就行，留空自动补）</span></label>
+              <input class="input" id="inpBackground" placeholder="例如：大三学生 / 刚工作一年，做设计（留空 = 普通人，日子过得简单规律）">
+            </div>
+          </div>
+          <div class="preview" id="userPreview"></div>
+          <div class="adv" id="advUser">
+            <div class="adv-head"><span class="tri">▶</span>更多（可选）：QQ 号</div>
+            <div class="adv-body">
+              <div class="field" style="margin-bottom:0">
+                <label>你的 QQ 号 <span class="opt">（接 QQ 链路 / 主动消息用）</span></label>
+                <input class="input" id="inpQq" placeholder="例如：10000">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="err" id="errUser"></div>
+      </div>
+
+      <!-- 4 角色设定：一问一答，边聊边写（左预览 + 右聊天） -->
+      <div id="scr-persona" style="display:none">
+        <div class="sec-title">④ 角色设定</div>
+        <div class="sec-sub">你的另一半是谁。直接跟右边的引导助手聊——它一次只问一个小问题，你每答一句，它就立刻把这一块写进左边的设定预览；每题都可以直接点默认选项。</div>
+        <div class="note" id="pWorldHint" style="margin:-4px 0 10px"></div>
+        <div class="card">
+          <div class="gd-work" id="pWork">
+            <div class="gd-pane pv-pane">
+              <div class="pv-top"><span class="pv-title">设定预览</span><span class="pv-ver" id="pVer"></span><span class="pv-tabs"><button type="button" class="pv-tab is-on" id="pTabEdit">编辑文本</button><button type="button" class="pv-tab" id="pTabDiff" disabled>修改对照</button></span></div>
+              <textarea class="gd-edit" id="pEdit" spellcheck="false" placeholder="设定预览会出现在这里，你可以直接改字"></textarea>
+              <div class="pv-diff hidden" id="pDiff"></div>
+              <div class="pv-foot">
+                <span class="pv-status" id="pStatus"></span>
+                <button type="button" class="gd-btn" id="pWrite">确定，写入设定</button>
+              </div>
+            </div>
+            <div class="gd-pane chat-pane">
+              <div class="pv-top"><span class="pv-title">引导助手 · 设定向导</span><span class="pv-badge blue">讨论修改</span></div>
+              <div class="gd-chat" id="pChat"></div>
+              <div class="gd-composer" id="pAdjustWrap">
+                <div class="adjust-row">
+                  <input class="input" id="pFeedback" placeholder="回答上面的提问，或直接说想怎么改…">
+                  <button type="button" class="btn btn-guide btn-sm" id="pAdjust">发送</button>
+                </div>
+                <div class="pv-sub">
+                  <span class="pv-tip">左边可以随时手改；想跳过提问就点默认选项。</span>
+                  <button type="button" class="link-btn" id="pFinish">剩下的按默认补齐</button>
+                  <button type="button" class="link-btn" id="pRegen">从头重新聊</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="err" id="errPersona"></div>
+      </div>
+
+      <!-- 3 世界观：先选世界形态（一个世界/两个世界），然后跟引导助手一问一答定称呼与氛围 -->
+      <div id="scr-world" style="display:none">
+        <div class="sec-title">③ 世界观</div>
+        <div class="sec-sub">先选你俩住在什么样的世界——这一步决定关系怎么写、平时怎么联系。选好后，右边引导助手会一问一答帮你把两边的叫法和氛围定下来，边聊边写进左边预览；每题都能点默认选项。</div>
+        <div class="card">
+          <div class="field" style="margin-bottom:0">
+            <label>世界形态 <span class="opt">（必选，默认「两个世界 + 一扇门」；切换会重新开始这段对话）</span></label>
+            <div class="wmode-row" id="wModeRow">
+              <label class="wmode-card on" data-wmode="two">
+                <input type="radio" name="wMode" value="two" checked>
+                <div class="wmode-t">两个世界 + 一扇门</div>
+                <div class="wmode-d">TA 在另一个世界，你住在这边。平时隔着两边发消息；只有你能开门跨过去，到了就在 TA 跟前。</div>
+              </label>
+              <label class="wmode-card" data-wmode="one">
+                <input type="radio" name="wMode" value="one">
+                <div class="wmode-t">同一个世界</div>
+                <div class="wmode-d">你俩住在同一个世界（同城/异地都行），各有各的日子。没有门、不穿越；不在一块儿就用小手机发消息，想见就过来见。</div>
+              </label>
+            </div>
+            <div class="note" id="wModeNote"></div>
+          </div>
+          <div class="field" id="wGeoField" style="display:none;margin-bottom:0">
+            <label>你们的地理关系 <span class="opt">（同城还是异地——世界、关系、距离都按这个来，默认「同城·不同片区」）</span></label>
+            <div class="seg" id="segGeo" style="display:flex;flex-wrap:wrap;gap:8px">
+              <button type="button" data-geo="same_city" class="sel">同城·不同片区</button>
+              <button type="button" data-geo="close">同城·住得近</button>
+              <button type="button" data-geo="nearby">异地·1~2小时</button>
+              <button type="button" data-geo="far">异地·较远</button>
+            </div>
+            <div class="note" id="wGeoNote"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:14px">
+          <div class="gd-work" id="wWork">
+            <div class="gd-pane pv-pane">
+              <div class="pv-top"><span class="pv-title">设定预览</span><span class="pv-ver" id="wVer"></span><span class="pv-tabs"><button type="button" class="pv-tab is-on" id="wTabEdit">编辑文本</button><button type="button" class="pv-tab" id="wTabDiff" disabled>修改对照</button></span></div>
+              <textarea class="gd-edit" id="wEdit" spellcheck="false" placeholder="设定预览会出现在这里，你可以直接改字"></textarea>
+              <div class="pv-diff hidden" id="wDiff"></div>
+              <div class="pv-foot">
+                <span class="pv-status" id="wStatus"></span>
+                <button type="button" class="gd-btn" id="wWrite">确定，写入设定</button>
+              </div>
+            </div>
+            <div class="gd-pane chat-pane">
+              <div class="pv-top"><span class="pv-title">引导助手 · 世界设定</span><span class="pv-badge blue">讨论修改</span></div>
+              <div class="gd-chat" id="wChat"></div>
+              <div class="gd-composer" id="wAdjustWrap">
+                <div class="adjust-row">
+                  <input class="input" id="wFeedback" placeholder="回答上面的提问，或直接说想怎么改…">
+                  <button type="button" class="btn btn-guide btn-sm" id="wAdjust">发送</button>
+                </div>
+                <div class="pv-sub">
+                  <span class="pv-tip">左边可以随时手改；想跳过提问就点默认选项。</span>
+                  <button type="button" class="link-btn" id="wFinish">剩下的按默认补齐</button>
+                  <button type="button" class="link-btn" id="wRegen">从头重新聊</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="err" id="errWorld"></div>
+      </div>
+
+      <!-- 5 时间线 -->
+      <div id="scr-timeline" style="display:none">
+        <div class="sec-title">⑤ 时间线</div>
+        <div class="sec-sub">全部可选，能跳过。填了之后 TA 会知道「你多大了」「在一起多久」这类会随时间变的事。</div>
+        <div class="card">
+          <div class="row2">
+            <div class="field">
+              <label>TA 的生日</label>
+              <input class="input" id="inpPBirth" placeholder="YYYY-MM-DD，可空">
+            </div>
+            <div class="field">
+              <label>TA 的入学年份 <span class="opt">（学生才填，自动算年级）</span></label>
+              <input class="input" id="inpPEnroll" placeholder="例如：2024，可空">
+            </div>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label>你的生日</label>
+              <input class="input" id="inpUBirth" placeholder="YYYY-MM-DD，可空">
+            </div>
+            <div class="field">
+              <label>你的入学年份 <span class="opt">（学生才填）</span></label>
+              <input class="input" id="inpUEnroll" placeholder="例如：2023，可空">
+            </div>
+          </div>
+          <div class="field" style="margin-bottom:0">
+            <label>在一起日期 <span class="opt">（你们的纪念日）</span></label>
+            <input class="input" id="inpTogether" placeholder="YYYY-MM-DD，可空">
+          </div>
+          <div class="preview" id="timelinePreview"></div>
+          <div class="note">
+            写进 <b>api_brain/time_anchors.json</b>。规则文本里的 <b>{{年龄}}</b> / <b>{{年级}}</b> / <b>{{在一起}}</b> / <b>{{他的年级}}</b>
+            会按当天日期自动算；留空的字段不注入、不报错。
+          </div>
+        </div>
+        <div class="err" id="errTimeline"></div>
+      </div>
+
+      <!-- 6 生活词表：一问一答，边聊边写（左预览 + 右聊天） -->
+      <div id="scr-lexicon" style="display:none">
+        <div class="sec-title">⑥ 生活词表 <span style="font-size:12px;color:var(--dim2);font-weight:400">（选填）</span></div>
+        <div class="sec-sub">帮记忆系统认出「TA 生活里的专属主词」。右边引导助手会先问一句、左边就写一批；不想答就点默认选项，不想弄可以直接跳过。</div>
+        <div class="card">
+          <div class="gd-work" id="lWork">
+            <div class="gd-pane pv-pane">
+              <div class="pv-top"><span class="pv-title">设定预览</span><span class="pv-ver" id="lVer"></span><span class="pv-tabs"><button type="button" class="pv-tab is-on" id="lTabEdit">编辑文本</button><button type="button" class="pv-tab" id="lTabDiff" disabled>修改对照</button></span></div>
+              <textarea class="gd-edit" id="lEdit" spellcheck="false" placeholder="设定预览会出现在这里，你可以直接改字"></textarea>
+              <div class="pv-diff hidden" id="lDiff"></div>
+              <div class="pv-foot">
+                <span class="pv-status" id="lStatus"></span>
+                <button type="button" class="gd-btn" id="lWrite">确定，写入设定</button>
+              </div>
+            </div>
+            <div class="gd-pane chat-pane">
+              <div class="pv-top"><span class="pv-title">引导助手 · 生活词表</span><span class="pv-badge blue">讨论修改</span></div>
+              <div class="gd-chat" id="lChat"></div>
+              <div class="gd-composer" id="lAdjustWrap">
+                <div class="adjust-row">
+                  <input class="input" id="lFeedback" placeholder="回答上面的提问，或直接说想加/换哪个词…">
+                  <button type="button" class="btn btn-guide btn-sm" id="lAdjust">发送</button>
+                </div>
+                <div class="pv-sub">
+                  <span class="pv-tip">左边可以随时手改；不想折腾可以直接跳过这项。</span>
+                  <button type="button" class="link-btn" id="lFinish">剩下的按默认补齐</button>
+                  <button type="button" class="link-btn" id="lRegen">从头重新聊</button>
+                  <button type="button" class="link-btn" id="lSkip2">这一项先跳过</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="err" id="errLexicon"></div>
+      </div>
+
+      <!-- 7 偏好与玩法 -->
+      <div id="scr-prefs" style="display:none">
+        <div class="sec-title">⑦ 偏好与玩法</div>
+        <div class="sec-sub">默认都开着，不想用的关掉就行。之后都能在配置里改。</div>
+
+        <div class="card">
+          <div class="sw-row" style="padding-top:2px">
+            <div class="sw-t">主动消息<div class="sw-d">你怎么不回，TA 也会自己来找你说话</div></div>
+            <button type="button" class="switch on" id="swProactive"></button>
+          </div>
+          <div class="row3" style="margin-top:6px">
+            <div class="field" style="margin-bottom:0">
+              <label>可发时段起</label>
+              <input class="input" id="inpProStart" placeholder="08:00" value="08:00">
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>可发时段止</label>
+              <input class="input" id="inpProEnd" placeholder="23:00" value="23:00">
+            </div>
+            <div class="field" style="margin-bottom:0">
+              <label>每日最多几条</label>
+              <input class="input" id="inpProMax" placeholder="5" value="5">
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-h"><b>玩法插件</b>　·　关掉也能正常聊天</div>
+        <div class="sw-list" id="pluginList">
+          <div class="sw-row"><div class="sw-t">去那边<div class="sw-d">打开世界面板，一键前往 / 返回 TA 那边（配合世界观）</div></div><button type="button" class="switch on" data-plugin="plugin_warp"></button></div>
+          <div class="sw-row"><div class="sw-t">QQ 链路<div class="sw-d">让 TA 在 QQ 上也能跟你聊天（需另配 NapCat）</div></div><button type="button" class="switch on" data-plugin="plugin_qq"></button></div>
+          <div class="sw-row"><div class="sw-t">手机端<div class="sw-d">让手机连进这个窗口</div></div><button type="button" class="switch on" data-plugin="plugin_phone"></button></div>
+          <div class="sw-row"><div class="sw-t">记忆网络<div class="sw-d">管理 TA 的记忆网络，可查看和精修</div></div><button type="button" class="switch on" data-plugin="plugin_memory"></button></div>
+          <div class="sw-row"><div class="sw-t">聊天背景<div class="sw-d">自定义聊天背景，上传图片自动适配配色</div></div><button type="button" class="switch on" data-plugin="plugin_background"></button></div>
+        </div>
+        <div class="preview" id="prefsPreview" style="margin-top:14px"></div>
+        <div class="err" id="errPrefs"></div>
+      </div>
+
+      <!-- 完成页 -->
+      <div class="card done" id="scr-done" style="display:none">
+        <div class="ok">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h1>都准备好了</h1>
+        <div class="summary" id="doneSummary"></div>
+        <div class="tip">点击下方按钮，马上开始和「TA」聊天。</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <button class="btn btn-ghost" id="btnPrev" style="visibility:hidden">上一步</button>
+    <button class="btn btn-primary btn-wide" id="btnNext">开始</button>
+  </div>
+
+  <!-- 无边框窗口缩放热区：拖四条边 / 四角（上边靠标题栏拖动，不单独设） -->
+  <div id="sz">
+    <div class="sz-h" d="s"></div><div class="sz-h" d="e"></div><div class="sz-h" d="w"></div>
+    <div class="sz-h" d="ne"></div><div class="sz-h" d="nw"></div>
+    <div class="sz-h" d="se"></div><div class="sz-h" d="sw"></div>
+  </div>
+
+<script>
+var api = null;   /* 真正取值在启动时（pywebview 6 的桥是页面加载后才注入的，见底部 boot） */
+var providers = [];
+var submitting = false;
+
+var SCREENS = ['welcome', 'provider', 'user', 'world', 'persona', 'timeline', 'lexicon', 'prefs', 'done'];
+var NAV = [
+  { id: 'welcome',  num: '·',  label: '开始' },
+  { id: 'provider', num: '1',  label: '模型服务' },
+  { id: 'user',     num: '2',  label: '你的信息' },
+  { id: 'world',    num: '3',  label: '世界观' },
+  { id: 'persona',  num: '4',  label: '角色设定' },
+  { id: 'timeline', num: '5',  label: '时间线' },
+  { id: 'lexicon',  num: '6',  label: '生活词表' },
+  { id: 'prefs',    num: '7',  label: '偏好与玩法' },
+  { id: 'done',     num: '✓',  label: '完成' }
+];
+
+function newBoard(){ return { draft: null, ver: 0, busy: false, hist: [], msgs: [], pending: false, skipped: false, written: false, writing: false, text: '', edited: false, writtenFiles: [], diff: null, diffStats: null, changed: [], view: 'edit', opened: false, done: false }; }
+var state = {
+  screen: 'welcome',
+  provider: 'deepseek',
+  gender: '男',   /* 男→他 / 女→她（后台 user_pronoun 自动对应） */
+  worldMode: 'two',   /* 世界形态：two=两个世界+一扇门 / one=同一个世界（没有线上线，手机联系=默认） */
+  worldGeo: 'same_city',   /* 同世界时的地理关系：same_city 同城不同片区 / close 同城住得近 / nearby 异地1~2小时 / far 异地较远 */
+  /* 三个由「引导助手」对话生成的板块：各自的对话记录 hist(给模型) / msgs(给界面渲染) */
+  persona: newBoard(),
+  world: newBoard(),
+  lexicon: newBoard()
+};
+
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+function myPronoun(){ return state.gender === '女' ? '她' : '他'; }
+function showEl(id){ var e = el(id); if (e) e.classList.remove('hidden'); }
+function hideEl(id){ var e = el(id); if (e) e.classList.add('hidden'); }
+
+/* ---------- 左侧板块导航 ---------- */
+function renderSide(){
+  var curIdx = SCREENS.indexOf(state.screen);
+  var doneIdx = SCREENS.indexOf('done');
+  var html = '<div class="side-h">初始化板块</div>';
+  NAV.forEach(function(n){
+    var idx = SCREENS.indexOf(n.id);
+    var cls = '';
+    if (idx === curIdx) cls = 'on';
+    else if (curIdx >= 0 && idx >= 0 && idx < curIdx && curIdx < doneIdx) cls = 'is-done';
+    if (state.screen === 'done' && n.id !== 'done') cls = 'is-done';
+    html += '<div class="side-item ' + cls + '" data-go="' + n.id + '">'
+         +  '<div class="cir">' + n.num + '</div><div>' + n.label + '</div></div>';
+  });
+  el('side').innerHTML = html;
+  el('side').querySelectorAll('.side-item').forEach(function(it){
+    it.onclick = function(){
+      var target = it.getAttribute('data-go');
+      if (submitting) return;
+      if (state.screen === 'done' && target !== 'done') return;
+      if (target === 'done') return;
+      jumpTo(target);
+    };
+  });
+}
+
+/* ---------- provider 渲染 ---------- */
+function renderProviders(){
+  var grid = el('provGrid');
+  grid.innerHTML = '';
+  providers.forEach(function(p){
+    var isLocal = isLocalProvider(p);
+    var needKey = isLocal ? '本地无需密钥' : (p.api_key_env ? ('环境变量 ' + p.api_key_env) : (p.api_key ? '内置凭据' : '需填 Key'));
+    var free = isLocal;
+    var card = document.createElement('div');
+    card.className = 'prov' + (p.name === state.provider ? ' sel' : '');
+    card.innerHTML =
+      '<div class="chk"></div>'
+      + '<div class="pn">' + esc(p.name) + (free ? '<span class="free">本地免费</span>' : '') + '</div>'
+      + '<div class="pl">' + esc(p.label || p.name) + '</div>'
+      + '<div class="pm">'
+      +   '<span>模型 <code>' + esc(p.model || (p.name === 'custom' ? '自行填写' : 'auto')) + '</code></span>'
+      +   '<span>密钥 ' + esc(needKey) + '</span>'
+      + '</div>';
+    card.onclick = function(){ selectProvider(p.name); };
+    grid.appendChild(card);
+  });
+  refreshKeyHint();
+}
+function isLocalProvider(p){ return !!p && /(localhost|127\.0\.0\.1)/.test(p.base_url || ''); }
+function toggleCustomPanel(){
+  var p = currentProvider();
+  if (p && p.name === 'custom'){
+    showEl('customPanel');
+    if (!el('inpCustomBase').value.trim() && p.base_url) el('inpCustomBase').value = p.base_url;
+    if (!el('inpCustomModel').value.trim() && p.model) el('inpCustomModel').value = p.model;
+  } else {
+    hideEl('customPanel');
+  }
+}
+function selectProvider(name){
+  state.provider = name;
+  var cards = el('provGrid').children;
+  for (var i=0;i<cards.length;i++){
+    cards[i].className = 'prov' + (providers[i].name === name ? ' sel' : '');
+  }
+  refreshKeyHint();
+  toggleCustomPanel();
+}
+function currentProvider(){ for (var i=0;i<providers.length;i++) if (providers[i].name===state.provider) return providers[i]; return null; }
+function refreshKeyHint(){
+  var p = currentProvider();
+  var hint;
+  if (p && p.name === 'custom'){
+    hint = '在上面粘贴 API Key，并在下面填 <b>Base URL</b> 和 <b>模型名</b>（兼容 OpenAI /chat/completions 的服务都可以）。';
+  } else if (isLocalProvider(p)){
+    hint = '本地模型无需密钥，直接下一步即可（要先在电脑上把本地服务启动起来）。';
+  } else if (p && p.api_key_env){
+    hint = '可直接留空——程序会优先从环境变量 <b>' + esc(p.api_key_env) + '</b> 读取；粘贴 Key 则写入本地配置文件（明文保存，勿上传）。';
+  } else if (p && p.api_key){
+    hint = '该服务已内置本地凭据，<b>无需填写</b>，直接下一步即可。';
+  } else {
+    hint = '该服务需要密钥才能使用，请粘贴你的 API Key。';
+  }
+  el('keyHint').innerHTML = hint;
+  toggleCustomPanel();
+}
+
+/* 同世界地理关系（2026-12-27）：同城/异地是硬信息，世界与人格 prompt 共用 */
+var GEO_INFO = {
+  same_city: { label: '同城·不同片区', near: '城西', far: '城东',
+    hint: '同一座城市里的两个片区，坐车或地铁半小时到一小时能见',
+    example: '例如：TA 住城西老城区，我住城东，坐地铁四十分钟；或者：默认就行' },
+  close: { label: '同城·住得近', near: '梧桐里', far: '河滨路',
+    hint: '同一座城、住得很近（同小区或就隔几条街），走几分钟或十几分钟就到',
+    example: '例如：TA 就住我们楼下/隔两条街，常常见面；或者：默认就行' },
+  nearby: { label: '异地·1~2小时', near: '临江市', far: '云州市',
+    hint: '两座邻近的城市，坐车或高铁一两个小时能见',
+    example: '例如：TA 在杭州，我在宁波，周末坐高铁一小时见；或者：默认就行' },
+  far: { label: '异地·较远', near: '北川', far: '南屿',
+    hint: '两座离得比较远的城市，见面要坐高铁或飞机好几个小时',
+    example: '例如：TA 在北京，我在成都，见面得提前约好坐飞机；或者：默认就行' }
+};
+function geoInfo(){
+  return GEO_INFO[state.worldGeo] || GEO_INFO.same_city;
+}
+function updateWorldModeUI(){
+  var one = state.worldMode === 'one';
+  var gi = geoInfo();
+  document.querySelectorAll('#wModeRow .wmode-card').forEach(function(c){
+    var on = (c.getAttribute('data-wmode') === state.worldMode);
+    c.classList.toggle('on', on);
+    var r = c.querySelector('input'); if (r) r.checked = on;
+  });
+  var geoField = el('wGeoField');
+  if (geoField) geoField.style.display = one ? '' : 'none';
+  document.querySelectorAll('#segGeo button').forEach(function(b){
+    b.classList.toggle('sel', b.getAttribute('data-geo') === state.worldGeo);
+  });
+  var geoNote = el('wGeoNote');
+  if (geoNote) geoNote.textContent = one ? ('当前：' + gi.label + ' —— ' + gi.hint + '。换地理关系会作废旧的世界观预览，需要重新生成。') : '';
+  var note = el('wModeNote'), opt = el('wDirOpt'), dir = el('inpWDir');
+  if (note) note.textContent = one
+    ? '同一个世界：没有线上线；平时各自过日子、用小手机发消息，想见面就过来见（没有门，也不穿越）。QQ 也会归到「手机联系」；默认地名跟着上面的地理关系走。'
+    : '两个世界 + 一扇门：你俩各在一个世界，平时只能隔着两边发消息；只有你能开门跨过去，到了就在 TA 跟前。';
+  if (opt) opt.textContent = one
+    ? ('（可留空 = 默认：' + gi.near + ' / ' + gi.far + '，' + gi.label + '）')
+    : '（可留空 = 默认：这边 / 那边 / 门）';
+  if (dir) dir.placeholder = one ? gi.example : '例如：TA 住在海的另一边的岛上，过来要走一座月亮桥；或者：默认就行';
+  var fb = el('wFeedback');
+  if (fb) fb.placeholder = '回答上面的提问，或直接说想怎么改…';
+  var hint = el('pWorldHint');
+  if (hint){
+    var base = one
+      ? ('当前世界形态：<b>同一个世界</b>（<b>' + esc(gi.label) + '</b>）—— ' + esc(gi.hint) + '；关系/相识必须按这个距离写（没有门、不穿越）。')
+      : '当前世界形态：<b>两个世界 + 一扇门</b> —— 关系/相识不能写同小区、同城常见面，只能隔界发消息、他跨门过来。';
+    if (state.persona.draft) base += ' <span style="color:var(--accent2)">（世界形态或地理关系改过的话，建议点「从头重新聊」重新生成角色设定，免得关系跟世界对不上）</span>';
+    hint.innerHTML = base + ' 想改回 <b>③ 世界观</b>。';
+  }
+}
+function setWorldMode(mode, silent){
+  mode = (mode === 'one') ? 'one' : 'two';
+  if (mode === state.worldMode) { updateWorldModeUI(); return; }
+  state.worldMode = mode;
+  /* 形态变了：上一版世界观预览是按旧形态写的，直接作废，请用户重新发给引导助手 */
+  var hadWorld = !!(state.world && (state.world.draft || state.world.msgs.length));
+  state.world = newBoard();
+  if (!silent && typeof renderBoardChrome === 'function') renderBoardChrome('world');
+  updateWorldModeUI();
+  if (hadWorld && !silent) showErr('errWorld', '世界形态已切换，对话已按新形态重新开始（上一版预览已作废）。');
+  if (!silent && state.screen === 'world' && typeof maybeOpenGuide === 'function') maybeOpenGuide('world');
+}
+function setWorldGeo(geo, silent){
+  if (!GEO_INFO[geo] || geo === state.worldGeo) return;
+  state.worldGeo = geo;
+  var hadWorld = !!(state.world && (state.world.draft || state.world.msgs.length));
+  state.world = newBoard();
+  if (!silent && typeof renderBoardChrome === 'function') renderBoardChrome('world');
+  updateWorldModeUI();
+  if (hadWorld && !silent) showErr('errWorld', '地理关系已切换，对话已按新距离重新开始（上一版预览已作废）。');
+  if (!silent && state.screen === 'world' && typeof maybeOpenGuide === 'function') maybeOpenGuide('world');
+}
+document.querySelectorAll('#wModeRow .wmode-card').forEach(function(c){
+  c.addEventListener('click', function(){ setWorldMode(c.getAttribute('data-wmode')); });
+  var r = c.querySelector('input');
+  if (r) r.addEventListener('change', function(){ setWorldMode(c.getAttribute('data-wmode')); });
+});
+document.querySelectorAll('#segGeo button').forEach(function(b){
+  b.addEventListener('click', function(){ setWorldGeo(b.getAttribute('data-geo')); });
+});
+
+/* ---------- 界面切换 ---------- */
+function show(screen){
+  state.screen = screen;
+  SCREENS.forEach(function(s){
+    el('scr-'+s).style.display = (s === screen) ? '' : 'none';
+  });
+  var isWelcome = screen === 'welcome', isDone = screen === 'done';
+  el('btnPrev').style.visibility = (isWelcome || isDone) ? 'hidden' : 'visible';
+  el('btnNext').textContent = isWelcome ? '开始' : (isDone ? '进入聊天' : (screen === 'prefs' ? '完成初始化' : '下一步'));
+  renderSide();
+  document.querySelector('.main').scrollTop = 0;
+  if (screen === 'user') updateUserPreview();
+  if (screen === 'timeline') updateTimelinePreview();
+  if (screen === 'prefs') updatePrefsPreview();
+  if (screen === 'world' || screen === 'persona') updateWorldModeUI();
+  if (screen === 'world' || screen === 'persona' || screen === 'lexicon') maybeOpenGuide(screen);
+}
+
+/* 校验（返回错误文案；空串 = 通过） */
+function checkScreen(screen){
+  if (screen === 'provider'){
+    var p = currentProvider();
+    var key = el('inpKey').value.trim();
+    if (p && p.name === 'custom'){
+      var cbase = el('inpCustomBase').value.trim();
+      var cmodel = el('inpCustomModel').value.trim();
+      if (!/^https?:\/\//i.test(cbase)) return '自定义服务要填 Base URL（以 http:// 或 https:// 开头）。';
+      if (!cmodel) return '自定义服务要填模型名。';
+      if (!key && !/(localhost|127\.0\.0\.1)/i.test(cbase)) return '自定义服务要填 API Key。';
+      return '';
+    }
+    if (p && !p.api_key_env && !p.api_key && !key && !isLocalProvider(p)){
+      return '这个服务需要 API Key。请粘贴密钥，或换一个本地免费模型。';
+    }
+    return '';
+  }
+  if (screen === 'user'){
+    var qq = el('inpQq').value.trim();
+    if (qq && !/^[0-9]{4,15}$/.test(qq)) return 'QQ 号只能填数字（或留空）。';
+    return '';
+  }
+  if (screen === 'persona'){
+    if (!state.persona.draft) return '先跟引导助手聊一句（点「发给引导助手」），看看 TA 长什么样，再决定下一步。';
+    if (!state.persona.written) return '这一版还没写入：确认左边预览后，点预览底部的「确定，写入设定」。';
+    return '';
+  }
+  if (screen === 'world'){
+    if (!state.world.draft) return '先跟引导助手聊一句（什么都不填也能直接发），让它给一版世界观。';
+    if (!state.world.written) return '这一版还没写入：确认左边预览后，点预览底部的「确定，写入设定」。';
+    return '';
+  }
+  if (screen === 'timeline'){
+    var reD = /^\d{4}-\d{2}-\d{2}$/, reY = /^\d{4}$/;
+    var dates = [['inpPBirth','TA 的生日'], ['inpUBirth','你的生日'], ['inpTogether','在一起日期']];
+    for (var i=0;i<dates.length;i++){
+      var v = el(dates[i][0]).value.trim();
+      if (v && !reD.test(v)) return dates[i][1] + ' 格式要像 2002-05-21（YYYY-MM-DD），或留空。';
+    }
+    var years = [['inpPEnroll','TA 的入学年份'], ['inpUEnroll','你的入学年份']];
+    for (var j=0;j<years.length;j++){
+      var y = el(years[j][0]).value.trim();
+      if (y && !reY.test(y)) return years[j][1] + ' 填四位年份（如 2024），或留空。';
+    }
+    return '';
+  }
+  if (screen === 'lexicon'){
+    if (!state.lexicon.draft && !state.lexicon.skipped) return '先跟引导助手挑几个词，或者点「这一项先跳过」。';
+    if (state.lexicon.draft && !state.lexicon.skipped && !state.lexicon.written) return '这一版还没写入：确认左边预览后，点预览底部的「确定，写入设定」。';
+    return '';
+  }
+  if (screen === 'prefs'){
+    var t = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!t.test(el('inpProStart').value.trim())) return '可发时段起要像 08:00。';
+    if (!t.test(el('inpProEnd').value.trim())) return '可发时段止要像 23:00。';
+    var m = el('inpProMax').value.trim();
+    if (m && !/^\d+$/.test(m)) return '每日最多几条请填正整数。';
+    return '';
+  }
+  return '';
+}
+var ERR_OF = { provider:'errProvider', user:'errUser', persona:'errPersona', world:'errWorld', timeline:'errTimeline', lexicon:'errLexicon', prefs:'errPrefs' };
+function showErr(id, msg){
+  var e = el(id);
+  if (!e) return;
+  if (!msg){ e.className = 'err'; e.textContent = ''; return; }
+  e.textContent = msg;
+  e.className = 'err show';
+}
+function clearErr(screen){ if (ERR_OF[screen]) showErr(ERR_OF[screen], ''); }
+
+function jumpTo(target){
+  clearErr(state.screen);
+  show(target);
+}
+
+function goNext(){
+  if (submitting) return;
+  if (state.screen === 'welcome'){ jumpTo('provider'); return; }
+  if (state.screen === 'done'){ if (api) api.finish(); return; }
+  var err = checkScreen(state.screen);
+  if (err){ showErr(ERR_OF[state.screen], err); return; }
+  clearErr(state.screen);
+  /* 表单板块：点「下一步」即确认，顺手把这一板块能落盘的文件写掉 */
+  if (state.screen === 'provider'){ writeFormBoard('provider', function(){ jumpTo('user'); }); return; }
+  if (state.screen === 'timeline'){ writeFormBoard('timeline', function(){ jumpTo('lexicon'); }); return; }
+  if (state.screen === 'prefs'){ doSubmit(); return; }
+  var idx = SCREENS.indexOf(state.screen);
+  if (idx >= 0 && idx < SCREENS.length - 1) jumpTo(SCREENS[idx + 1]);
+}
+function goPrev(){
+  if (submitting) return;
+  var idx = SCREENS.indexOf(state.screen);
+  if (idx > 0 && SCREENS[idx - 1] !== 'done') jumpTo(SCREENS[idx - 1]);
+}
+
+/* 表单板块（① 模型服务 / ⑤ 时间线）确认时立刻写这一板块的文件 */
+function writeFormBoard(board, done){
+  if (!api || submitting) return;
+  var btn = el('btnNext');
+  if (btn.dataset.busy === '1') return;
+  btn.dataset.busy = '1';
+  var old = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>写入中…';
+  var p;
+  try { p = api.write_board({ board: board, answers: collectAnswers() }); } catch (e) { p = Promise.reject(e); }
+  Promise.resolve(p).then(function(r){
+    btn.dataset.busy = ''; btn.disabled = false; btn.textContent = old;
+    if (!r || r.ok === false){
+      showErr(ERR_OF[board] || 'errPrefs', '写入失败：' + ((r && r.summary) || '未知错误'));
+      return;
+    }
+    done();
+  }).catch(function(e){
+    btn.dataset.busy = ''; btn.disabled = false; btn.textContent = old;
+    showErr(ERR_OF[board] || 'errPrefs', '写入失败：' + String(e));
+  });
+}
+
+/* ============================================================
+   引导助手对话（③世界观 / ④角色设定 / ⑥生活词表）
+   布局：左 = 常驻设定预览（可直接改字），右 = 和引导助手讨论。
+   流程：聊 → 预览更新（也可手改）→ 点「确定，写入设定」才落盘；写入后再改/再聊会重置为未写入。
+   注入与伴侣 AI 分开：只带引导身份 + 当前板块提示 + 本板块对话历史（+ 用户手改过的预览文本）。
+   ============================================================ */
+var BOARDS = {
+  persona: {
+    api: 'guide_persona', err: 'errPersona',
+    work: 'pWork', chat: 'pChat', adjWrap: 'pAdjustWrap', feedback: 'pFeedback',
+    edit: 'pEdit', ver: 'pVer', status: 'pStatus', writeBtn: 'pWrite',
+    diff: 'pDiff', tabEdit: 'pTabEdit', tabDiff: 'pTabDiff',
+    regenBtn: 'pRegen', adjBtn: 'pAdjust', finishBtn: 'pFinish',
+    guideLabel: '引导助手 · 设定向导',
+    targets: 'api_brain/personas/<角色>.json 和 companion-ui/人格/<角色>/（人格设定.md、设定.md、生活素材.md 等）'
+  },
+  world: {
+    api: 'guide_world', err: 'errWorld',
+    work: 'wWork', chat: 'wChat', adjWrap: 'wAdjustWrap', feedback: 'wFeedback',
+    edit: 'wEdit', ver: 'wVer', status: 'wStatus', writeBtn: 'wWrite',
+    diff: 'wDiff', tabEdit: 'wTabEdit', tabDiff: 'wTabDiff',
+    regenBtn: 'wRegen', adjBtn: 'wAdjust', finishBtn: 'wFinish',
+    guideLabel: '引导助手 · 世界设定',
+    targets: 'api_brain/world.json（世界形态 + 称呼：两个世界 / 同一个世界）'
+  },
+  lexicon: {
+    api: 'guide_lexicon', err: 'errLexicon',
+    work: 'lWork', chat: 'lChat', adjWrap: 'lAdjustWrap', feedback: 'lFeedback',
+    edit: 'lEdit', ver: 'lVer', status: 'lStatus', writeBtn: 'lWrite',
+    diff: 'lDiff', tabEdit: 'lTabEdit', tabDiff: 'lTabDiff',
+    regenBtn: 'lRegen', adjBtn: 'lAdjust', finishBtn: 'lFinish',
+    guideLabel: '引导助手 · 生活词表',
+    targets: 'api_brain/instance_lexicon.json（生活锚词）'
+  }
+};
+
+function boardEditText(board){ var e = el(BOARDS[board].edit); return e ? e.value : ''; }
+
+/* 渲染讨论气泡：只放对话；预览常驻在左边。最后一个气泡下面挂快捷选项（含默认选项） */
+function renderThread(board){
+  var cfg = BOARDS[board], st = state[board];
+  var box = el(cfg.chat);
+  if (!box) return;
+  var html = '';
+  var lastIdx = st.msgs.length - 1;
+  st.msgs.forEach(function(m, i){
+    if (m.role === 'user'){
+      html += '<div class="gd-row me">'
+           +  '<div class="gd-ava">我</div>'
+           +  '<div class="gd-col"><div class="gd-name">你</div>'
+           +  '<div class="gd-bubble">' + esc(m.text) + '</div></div></div>';
+      return;
+    }
+    html += '<div class="gd-row">'
+         +  '<div class="gd-ava">引</div>'
+         +  '<div class="gd-col"><div class="gd-name">' + esc(cfg.guideLabel) + '</div>'
+         +  '<div class="gd-bubble' + (m.err ? ' gd-err' : '') + '">' + esc(m.say || '');
+    if (m.ver){
+      var tail = '已更新左边预览 · 第 ' + m.ver + ' 版';
+      if (m.changed && m.changed.length) tail += ' · 改动：' + m.changed.join('、');
+      if (m.hasDiff) tail += ' · 左栏可看「修改对照」';
+      html += '<div class="gd-updated">' + esc(tail) + '</div>';
+    }
+    if (m.note) html += '<div class="gd-note">' + esc(m.note) + '</div>';
+    html += '</div>';
+    if (i === lastIdx && !st.pending && !st.writing && !m.err && m.options && m.options.length){
+      html += '<div class="gd-opts">';
+      m.options.forEach(function(o){
+        var ot = (typeof o === 'string') ? o : (o.text || '');
+        var isDef = (typeof o === 'object') && !!o.default;
+        var hint = (typeof o === 'object' && o.hint) ? (' title="' + esc(o.hint) + '"') : '';
+        html += '<button type="button" class="gd-opt' + (isDef ? ' is-default' : '') + '" data-opt="' + esc(ot) + '" data-default="' + (isDef ? '1' : '0') + '"' + hint + '>'
+             +  (isDef ? '<span class="gd-opt-tag">默认</span>' : '') + esc(ot) + '</button>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';   /* 关闭 gd-col */
+    html += '</div>';   /* 关闭 gd-row */
+  });
+  if (st.pending || st.writing){
+    var typing = st.writing ? '正在写入设定' : '引导助手正在想';
+    html += '<div class="gd-row"><div class="gd-ava">引</div>'
+         +  '<div class="gd-col"><div class="gd-name">' + esc(cfg.guideLabel) + '</div>'
+         +  '<div class="gd-bubble"><span class="gd-typing">' + typing
+         +  '<span class="dots"><i></i><i></i><i></i></span></span></div></div></div>';
+  }
+  box.innerHTML = html;
+  box.querySelectorAll('[data-opt]').forEach(function(btn){
+    btn.onclick = function(){
+      if (state[board].busy) return;
+      sendAnswer(board, btn.getAttribute('data-opt'), { defaultPick: btn.getAttribute('data-default') === '1' });
+    };
+  });
+  box.scrollTop = box.scrollHeight;
+}
+
+/* ===== 修改对照：git 风格行级增删（红删绿增，改动字符加深高亮） ===== */
+function renderDiff(board){
+  var cfg = BOARDS[board], st = state[board], box = el(cfg.diff);
+  if (!box) return;
+  if (!st.diff || !st.diff.length){ box.innerHTML = ''; return; }
+  var h = '<div class="df-h"><span class="df-hint">' + (st.changed && st.changed.length ? '改动：' + esc(st.changed.join('、')) + ' · ' : '')
+        + '红 = 删去 · 绿 = 新增 · 深色 = 改动字符</span></div><div class="df-body">';
+  st.diff.forEach(function(op){
+    var cls = op.t === 'add' ? 'df-add' : (op.t === 'del' ? 'df-del' : 'df-ctx');
+    var sign = op.t === 'add' ? '+' : (op.t === 'del' ? '−' : ' ');
+    var inner;
+    if (op.segs && op.segs.length){
+      inner = op.segs.map(function(sg){
+        return sg.t === 'chg' ? '<span class="df-chg">' + esc(sg.text) + '</span>' : esc(sg.text);
+      }).join('');
+    } else {
+      inner = esc(op.text || '');
+    }
+    if (!inner) inner = '&nbsp;';
+    h += '<div class="df-line ' + cls + '"><span class="df-gut">' + sign + '</span><span class="df-txt">' + inner + '</span></div>';
+  });
+  h += '</div>';
+  box.innerHTML = h;
+  box.scrollTop = 0;
+}
+
+/* 切换左栏视图：编辑文本 / 修改对照 */
+function applyPaneView(board){
+  var cfg = BOARDS[board], st = state[board];
+  var edit = el(cfg.edit), diff = el(cfg.diff), tE = el(cfg.tabEdit), tD = el(cfg.tabDiff);
+  var canDiff = !!(st.diff && st.diff.length);
+  var showDiff = (st.view === 'diff') && canDiff;
+  if (tD){ tD.disabled = !canDiff; tD.classList.toggle('is-on', showDiff); }
+  if (tE){ tE.classList.toggle('is-on', !showDiff); }
+  if (diff) diff.classList.toggle('hidden', !showDiff);
+  if (edit) edit.classList.toggle('hidden', showDiff);
+  renderDiff(board);
+}
+
+function switchPaneView(board, view){
+  var cfg = BOARDS[board], st = state[board];
+  if (view === 'diff' && !(st.diff && st.diff.length)) return;
+  st.view = view;
+  applyPaneView(board);
+  if (view === 'edit'){ try { el(cfg.edit).focus(); } catch(e){} }
+}
+
+/* 预览区底部状态 + 主按钮：
+   未写入 →「确定，写入设定」；已写入且没再改 →「下一步 →」；已写入又改了 → 回到「确定，写入设定」 */
+function updatePaneFoot(board){
+  var cfg = BOARDS[board], st = state[board];
+  var btn = el(cfg.writeBtn), status = el(cfg.status), verEl = el(cfg.ver);
+  if (verEl) verEl.textContent = st.ver ? ('第 ' + st.ver + ' 版') : '';
+  if (!btn || !status) return;
+  if (st.writing){
+    btn.disabled = true; btn.textContent = '写入中…'; btn.dataset.mode = 'write';
+    status.className = 'pv-status'; status.textContent = '正在把这一版写进设定…';
+    return;
+  }
+  if (st.written && !st.edited){
+    btn.disabled = false;
+    btn.textContent = '下一步 →'; btn.dataset.mode = 'next';
+    status.className = 'pv-status ok';
+    status.textContent = '✓ 已写入设定' + (st.writtenFiles && st.writtenFiles.length ? '：' + st.writtenFiles.join('、') : '')
+      + '　（想再改就继续聊或直接改左边，改完要重新写入）';
+    return;
+  }
+  btn.dataset.mode = 'write';
+  btn.textContent = '确定，写入设定';
+  if (st.skipped){
+    btn.disabled = true;
+    status.className = 'pv-status';
+    status.textContent = '这一项已跳过：点右边「下一步」继续；想补的话点「从头重新聊」。';
+    return;
+  }
+  if (!st.draft || !(st.text || '').trim()){
+    btn.disabled = true;
+    status.className = 'pv-status';
+    status.textContent = '还没开始写：在右边回答引导助手的问题（或点默认选项），设定会一块块出现在这里。';
+    return;
+  }
+  if (board === 'world' && /（待定）/.test(st.text || '')){
+    btn.disabled = true;
+    status.className = 'pv-status edit';
+    status.textContent = '世界观还有没定完的项：继续回答右边的问题，或点「剩下的按默认补齐」。';
+    return;
+  }
+  btn.disabled = false;
+  if (st.edited){
+    status.className = 'pv-status edit';
+    status.textContent = '✎ 已手动修改（尚未写入）· 满意后点右边按钮保存这一版';
+  } else {
+    status.className = 'pv-status';
+    status.textContent = '预览可直接改字，也可以继续在右边聊 · 写入位置：' + cfg.targets;
+  }
+}
+
+function renderBoardChrome(board){
+  var cfg = BOARDS[board], st = state[board];
+  showEl(cfg.work);
+  var ed = el(cfg.edit);
+  if (ed && st.text != null && ed.value !== st.text) ed.value = st.text;
+  renderThread(board);
+  applyPaneView(board);
+  updatePaneFoot(board);
+}
+
+/* 进入板块自动开口：引导助手先说第一问（后端本地生成，不依赖接口） */
+function openGuide(board){
+  if (!api) return;
+  var cfg = BOARDS[board], st = state[board];
+  if (st.busy) return;
+  st.busy = true; st.pending = true;
+  renderBoardChrome(board);
+  var payload = boardPayload(board, 'open');
+  var p;
+  try { p = api[cfg.api](payload); } catch(e) { p = Promise.reject(e); }
+  Promise.resolve(p).then(function(r){
+    st.busy = false; st.pending = false;
+    if (!r || r.ok === false){
+      st.opened = false;
+      showErr(cfg.err, '引导助手没启动起来：' + ((r && r.note) || '未知错误'));
+      st.msgs.push({ role: 'guide', err: true, say: '（引导助手没连上，点「从头重新聊」再试一次）' });
+      renderBoardChrome(board);
+      return;
+    }
+    st.opened = true; st.done = false;
+    st.msgs.push({ role: 'guide', say: r.say || '', ver: 0, options: r.options || [] });
+    renderBoardChrome(board);
+  }).catch(function(e){
+    st.busy = false; st.pending = false; st.opened = false;
+    showErr(cfg.err, '引导助手没启动起来：' + String(e));
+    renderBoardChrome(board);
+  });
+}
+
+function maybeOpenGuide(board){
+  var st = state[board];
+  if (!st || st.opened || st.busy || st.skipped) return;
+  if (st.msgs.length && st.msgs[0] && st.msgs[0].role === 'guide' && !st.msgs[0].err){ st.opened = true; return; }
+  openGuide(board);
+}
+
+/* 用户点预览底部主按钮：未写入→写入；已写入→下一步 */
+function onPaneWriteClick(board){
+  var btn = el(BOARDS[board].writeBtn);
+  if (!btn || btn.disabled) return;
+  if (btn.dataset.mode === 'next'){
+    var idx = SCREENS.indexOf(board);
+    if (idx >= 0) jumpTo(SCREENS[idx + 1]);
+    return;
+  }
+  writeBoardNow(board);
+}
+
+/* 用户明确点「确定，写入设定」→ 只把这一板块写进对应文件（含预览里手改的内容） */
+function writeBoardNow(board){
+  var st = state[board], cfg = BOARDS[board];
+  if (!api || st.writing || st.busy || !st.draft) return;
+  if (!boardEditText(board).trim()){
+    showErr(cfg.err, '左边预览是空的，写不出来；先在右边回答引导助手的问题，或自己写上内容。');
+    return;
+  }
+  if (board === 'world' && /（待定）/.test(boardEditText(board))){
+    showErr(cfg.err, '世界观还有没定完的项：继续回答右边的问题，或点「剩下的按默认补齐」。');
+    return;
+  }
+  st.text = el(cfg.edit).value;
+  st.writing = true;
+  showErr(cfg.err, '');
+  updatePaneFoot(board); renderThread(board);
+  var p;
+  try { p = api.write_board({ board: board, answers: collectAnswers() }); } catch (e) { p = Promise.reject(e); }
+  Promise.resolve(p).then(function(r){
+    st.writing = false;
+    if (!r || r.ok === false){
+      showErr(cfg.err, '写入失败：' + ((r && r.summary) || '未知错误'));
+      updatePaneFoot(board); renderThread(board);
+      return;
+    }
+    st.written = true; st.edited = false; st.writtenFiles = r.written || [];
+    st.msgs.push({ role: 'guide', say: '已写入设定：' + (r.summary || '') });
+    renderThread(board); updatePaneFoot(board);
+  }).catch(function(e){
+    st.writing = false;
+    showErr(cfg.err, '写入失败：' + String(e));
+    updatePaneFoot(board); renderThread(board);
+  });
+}
+
+function boardPayload(board, mode){
+  var st = state[board];
+  var payload = {
+    mode: mode,
+    provider: state.provider,
+    api_key: el('inpKey').value.trim(),
+    world_mode: state.worldMode,
+    world_geo: state.worldGeo,
+    geo: state.worldGeo,
+    user_name: el('inpUname').value.trim(),
+    user_pronoun: myPronoun(),
+    user_gender: state.gender,
+    user_profile_line: el('inpProfile').value.trim(),
+    user_place: el('inpPlace').value.trim(),
+    user_background: el('inpBackground').value.trim(),
+    world_near: (state.world.draft && state.world.draft.near) || '',
+    world_far: (state.world.draft && state.world.draft.far) || '',
+    history: st.hist.slice(),
+    previous: st.draft || null,
+    edited_preview: st.text || '',
+    answer: '',
+    finish: false,
+    default_pick: false
+  };
+  if (board === 'lexicon'){
+    payload.persona = state.persona.draft || null;
+    payload.persona_preview = state.persona.draft ? boardEditText('persona') : '';
+  }
+  return payload;
+}
+
+function applyGuideResult(board, r, isOpen){
+  var st = state[board];
+  if (!isOpen){
+    st.ver += 1;
+    if (r.draft) st.draft = r.draft;
+    /* 世界观预览里手改了「地理关系」时同步回选择态，后续角色设定才用得上新 geo */
+    if (board === 'world' && r.draft && r.draft.geo && r.draft.geo !== state.worldGeo){
+      state.worldGeo = r.draft.geo;
+      if (typeof updateWorldModeUI === 'function') updateWorldModeUI();
+    }
+    if (r.preview != null) st.text = r.preview;
+    st.edited = false;
+    st.written = false; st.writtenFiles = [];
+    st.diff = (r.diff && r.diff.length) ? r.diff : null;
+    st.diffStats = r.diff_stats || { add: 0, del: 0 };
+    st.changed = r.changed || [];
+    if (st.diff) st.view = 'diff'; else if (st.view === 'diff') st.view = 'edit';
+    st.done = !!r.done;
+    if (board === 'lexicon') st.skipped = false;
+  }
+  st.msgs.push({ role: 'guide', say: r.say || '', ver: isOpen ? 0 : st.ver, note: r.note || '',
+                 changed: isOpen ? [] : st.changed, hasDiff: isOpen ? false : !!st.diff,
+                 options: (r.options && r.options.length) ? r.options : [] });
+}
+
+function setBoardBusy(board, busy){
+  var cfg = BOARDS[board], st = state[board];
+  st.busy = busy; st.pending = busy;
+  var adj = el(cfg.adjBtn); if (adj) adj.disabled = busy;
+  renderBoardChrome(board);
+}
+
+/* 用户对引导助手说一句话（回答提问 / 提修改 / 点快捷选项 / 剩下按默认补齐） */
+function sendAnswer(board, text, opts){
+  if (!api) return;
+  opts = opts || {};
+  var st = state[board], cfg = BOARDS[board];
+  if (st.busy) return;
+  if (!st.opened){ maybeOpenGuide(board); return; }
+  text = String(text || '').trim();
+  var finish = !!opts.finish;
+  if (!text && !finish){
+    showErr(cfg.err, '写一句回答，或者点上面气泡下面的快捷选项 /「剩下的按默认补齐」。');
+    return;
+  }
+  showErr(cfg.err, '');
+  var displayText = finish ? (text || '剩下的按默认补齐吧') : text;
+  st.msgs.push({ role: 'user', text: displayText });
+  var inp = el(cfg.feedback); if (inp && text) inp.value = '';
+  var payload = boardPayload(board, 'answer');
+  payload.answer = text;
+  payload.finish = finish;
+  payload.default_pick = !!opts.defaultPick;
+  st.busy = true; st.pending = true;
+  renderBoardChrome(board);
+  var p;
+  try { p = api[cfg.api](payload); } catch(e) { p = Promise.reject(e); }
+  Promise.resolve(p).then(function(r){
+    st.busy = false; st.pending = false;
+    if (!r || r.ok === false){
+      st.msgs.push({ role: 'guide', err: true, say: '（没发出去：' + ((r && r.note) || '生成失败，请检查模型服务或网络') + '）' });
+      renderBoardChrome(board);
+      return;
+    }
+    applyGuideResult(board, r, false);
+    st.hist.push({ role: 'user', content: displayText });
+    if (r.assistant_content) st.hist.push({ role: 'assistant', content: r.assistant_content });
+    if (st.hist.length > 16) st.hist = st.hist.slice(-16);
+    renderBoardChrome(board);
+  }).catch(function(e){
+    st.busy = false; st.pending = false;
+    st.msgs.push({ role: 'guide', err: true, say: '（没发出去：' + String(e) + '）' });
+    renderBoardChrome(board);
+  });
+}
+
+function resetGuide(board){
+  var cfg = BOARDS[board], st = state[board];
+  if (st.busy) return;
+  var fresh = newBoard();
+  Object.keys(fresh).forEach(function(k){ st[k] = fresh[k]; });
+  showErr(cfg.err, '');
+  var ed = el(cfg.edit); if (ed) ed.value = '';
+  renderBoardChrome(board);
+  openGuide(board);
+}
+
+function bindBoard(board){
+  var cfg = BOARDS[board];
+  el(cfg.adjBtn).onclick = function(){ sendAnswer(board, el(cfg.feedback).value.trim(), {}); };
+  el(cfg.feedback).addEventListener('keydown', function(ev){
+    if (ev.key === 'Enter'){ ev.preventDefault(); sendAnswer(board, el(cfg.feedback).value.trim(), {}); }
+  });
+  el(cfg.regenBtn).onclick = function(){
+    if (state[board].busy) return;
+    resetGuide(board);
+  };
+  if (cfg.finishBtn && el(cfg.finishBtn)){
+    el(cfg.finishBtn).onclick = function(){
+      if (state[board].busy) return;
+      sendAnswer(board, '', { finish: true });
+    };
+  }
+  el(cfg.edit).addEventListener('input', function(){
+    var st = state[board];
+    st.text = el(cfg.edit).value;
+    st.edited = true;
+    st.written = false; st.writtenFiles = [];
+    /* 手动改字后旧的 AI 对照已对不上当前内容，清掉，避免误导 */
+    if (st.diff || st.view !== 'edit'){ st.diff = null; st.diffStats = null; st.changed = []; st.view = 'edit'; applyPaneView(board); }
+    updatePaneFoot(board);
+  });
+  if (cfg.tabEdit) el(cfg.tabEdit).onclick = function(){ switchPaneView(board, 'edit'); };
+  if (cfg.tabDiff) el(cfg.tabDiff).onclick = function(){ switchPaneView(board, 'diff'); };
+  el(cfg.writeBtn).onclick = function(){ onPaneWriteClick(board); };
+  renderBoardChrome(board);
+}
+Object.keys(BOARDS).forEach(bindBoard);
+
+/* 词表跳过 */
+function skipLexicon(){
+  var st = state.lexicon;
+  st.skipped = true; st.draft = null; st.text = ''; st.edited = false; st.written = false;
+  st.writtenFiles = []; st.msgs = []; st.hist = []; st.ver = 0;
+  st.diff = null; st.diffStats = null; st.changed = []; st.view = 'edit';
+  st.opened = false; st.done = false; st.busy = false; st.pending = false;
+  var ed = el('lEdit'); if (ed) ed.value = '';
+  clearErr('lexicon');
+  renderBoardChrome('lexicon');
+  jumpTo('timeline');
+}
+el('lSkip2').onclick = skipLexicon;
+
+/* ---------- 轻量提示预览 ---------- */
+function updateUserPreview(){
+  var n = el('inpUname').value.trim() || '你';
+  var line = el('inpProfile').value.trim() || USER_DEFAULT_PROFILE;
+  var place = el('inpPlace').value.trim() || ('（留空 = 虚拟地名：' + defaultUserPlace() + '）');
+  var bg = el('inpBackground').value.trim() || USER_DEFAULT_BACKGROUND;
+  var realPlace = !!el('inpPlace').value.trim();
+  var txt = '预览：TA 会叫你「<b>' + esc(n) + '</b>」；性别<b>' + esc(state.gender) + '</b>，规则里自动用「' + esc(myPronoun()) + '」来指你';
+  txt += '；简介：' + esc(line) + '；所在地：' + esc(place) + '；背景：' + esc(bg) + '。';
+  if (realPlace) txt += ' <span style="color:var(--accent2)">（所在地是真实城市：世界观/角色设定会按这个城市起地名，但不会瞎编具体行政区名）</span>';
+  if (!el('inpUname').value.trim() || !el('inpProfile').value.trim() || !el('inpPlace').value.trim() || !el('inpBackground').value.trim())
+    txt += ' <span style="color:var(--accent2)">（空着的会按默认补全）</span>';
+  el('userPreview').innerHTML = txt;
+}
+['inpUname','inpProfile','inpPlace','inpBackground'].forEach(function(id){
+  el(id).addEventListener('input', updateUserPreview);
+});
+
+function updateTimelinePreview(){
+  var parts = [];
+  function v(id){ return el(id).value.trim(); }
+  var today = new Date();
+  function ageOf(birth){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birth);
+    if (!m) return null;
+    var y = today.getFullYear() - parseInt(m[1], 10);
+    var bd = new Date(today.getFullYear(), parseInt(m[2], 10) - 1, parseInt(m[3], 10));
+    if (today < bd) y -= 1;
+    if (y < 0 || y > 120) return null;
+    return y;
+  }
+  var pb = v('inpPBirth'), ub = v('inpUBirth'), tg = v('inpTogether');
+  if (pb){ var a1 = ageOf(pb); parts.push('TA 今年约 ' + (a1 === null ? '?' : a1) + ' 岁'); }
+  if (ub){ var a2 = ageOf(ub); parts.push('你今年约 ' + (a2 === null ? '?' : a2) + ' 岁'); }
+  if (tg){
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(tg);
+    if (m){
+      var t0 = new Date(parseInt(m[1],10), parseInt(m[2],10)-1, parseInt(m[3],10));
+      var days = Math.floor((today - t0) / 86400000);
+      if (days >= 0) parts.push('在一起约 ' + Math.floor(days / 365.25) + ' 年 ' + (days % 365) + ' 天');
+      else parts.push('在一起日期在未来？请检查');
+    }
+  }
+  if (v('inpPEnroll')) parts.push('TA ' + esc(v('inpPEnroll')) + ' 年入学');
+  if (v('inpUEnroll')) parts.push('你 ' + esc(v('inpUEnroll')) + ' 年入学');
+  el('timelinePreview').innerHTML = parts.length
+    ? '预览：' + parts.join('；') + '。'
+    : '预览：（都留空则不注入年龄/年级/在一起时间，也没问题）';
+}
+['inpPBirth','inpPEnroll','inpUBirth','inpUEnroll','inpTogether'].forEach(function(id){
+  el(id).addEventListener('input', updateTimelinePreview);
+});
+
+function updatePrefsPreview(){
+  var on = el('swProactive').classList.contains('on');
+  var txt = on
+    ? '预览：主动消息 <b>开</b>（' + esc(el('inpProStart').value.trim() || '08:00') + '–' + esc(el('inpProEnd').value.trim() || '23:00') + '，每日最多 ' + esc(el('inpProMax').value.trim() || '5') + ' 条）'
+    : '预览：主动消息 <b>关</b>（只有你找 TA 时才回）';
+  var names = [];
+  document.querySelectorAll('#pluginList .switch').forEach(function(sw){
+    if (sw.classList.contains('on')) {
+      var t = sw.parentElement.querySelector('.sw-t');
+      if (t) names.push(t.childNodes[0].textContent.trim());
+    }
+  });
+  txt += '；玩法插件：<b>' + (names.length ? esc(names.join(' / ')) : '全关，仅文字聊天') + '</b>。';
+  el('prefsPreview').innerHTML = txt;
+}
+['inpProStart','inpProEnd','inpProMax'].forEach(function(id){
+  el(id).addEventListener('input', updatePrefsPreview);
+});
+
+/* ---------- 提交 ---------- */
+var USER_DEFAULT_PROFILE = '一个普普通通的年轻人，过着寻常的日子';
+var USER_DEFAULT_BACKGROUND = '普通人，日子过得简单规律';
+function defaultUserPlace(){
+  var w = state.world.draft || {};
+  if (state.worldMode === 'one') return w.far || geoInfo().far;
+  return w.far || '那边';
+}
+function collectAnswers(){
+  function v(id){ return el(id).value.trim(); }
+  var p = state.persona.draft || {};
+  var w = state.world.draft || {};
+  var lx = state.lexicon.draft || {};
+  var anchors = (lx.anchors || []).slice();
+  /* 玩家信息留空也补默认（和后端 fill_user_defaults 保持一致） */
+  var uname = v('inpUname') || '你';
+  var uprofile = v('inpProfile') || USER_DEFAULT_PROFILE;
+  var uplace = v('inpPlace') || defaultUserPlace();
+  var ubackground = v('inpBackground') || USER_DEFAULT_BACKGROUND;
+  return {
+    provider: state.provider,
+    api_key: v('inpKey'),
+    aux_provider: v('inpAux'),
+    custom_base_url: v('inpCustomBase'),
+    custom_model: v('inpCustomModel'),
+
+    user_name: uname,
+    user_gender: state.gender,
+    user_pronoun: myPronoun(),
+    user_profile_line: uprofile,
+    user_qq_id: v('inpQq'),
+    user_place: uplace,
+    user_background: ubackground,
+
+    persona_name: p.name || '',
+    short_name: p.short_name || p.name || '',
+    identity_line: p.identity_line || '',
+    call_user: p.call_user || uname || '',
+    persona_gender: p.gender || '',
+    persona_age_text: p.age_text || '',
+    persona_look: p.look || '',
+    persona_city: p.city || '',
+    persona_job: p.job || '',
+    persona_origin: p.origin || '',
+    persona_family: p.family || '',
+    persona_traits: p.traits || '',
+    persona_flaws: p.flaws || '',
+    persona_emotions: p.emotions || '',
+    persona_daily: p.daily || '',
+    persona_likes: p.likes || '',
+    persona_dislikes: p.dislikes || '',
+    persona_speech: p.speech || '',
+    persona_samples: p.samples || '',
+    persona_acquaintance: p.acquaintance || '',
+    persona_relation: p.relation || '',
+    persona_care: p.care || '',
+    persona_memories: p.memories || '',
+    persona_boundaries: p.boundaries || '',
+    life_radius: p.life_radius || '',
+    life_scenes: p.life_scenes || '',
+    life_objects: p.life_objects || '',
+    life_people: p.life_people || '',
+
+    world_mode: state.worldMode,
+    world_geo: state.worldMode === 'one' ? state.worldGeo : '',
+    world_near: w.near || '',
+    world_far: w.far || '',
+    world_gate: w.gate || '',
+
+    /* 预览区全文（用户在左边可能手改过；后端反解后以预览为准写入） */
+    persona_preview_text: state.persona.draft ? boardEditText('persona') : '',
+    world_preview_text: state.world.draft ? boardEditText('world') : '',
+    lexicon_preview_text: (state.lexicon.draft && !state.lexicon.skipped) ? boardEditText('lexicon') : '',
+
+    persona_birth: v('inpPBirth'),
+    persona_enroll_year: v('inpPEnroll'),
+    user_birth: v('inpUBirth'),
+    user_enroll_year: v('inpUEnroll'),
+    together_date: v('inpTogether'),
+
+    anchor_words: anchors,
+
+    proactive_enabled: el('swProactive').classList.contains('on'),
+    proactive_window_start: v('inpProStart'),
+    proactive_window_end: v('inpProEnd'),
+    proactive_max_per_day: v('inpProMax')
+  };
+}
+function collectPlugins(ans){
+  document.querySelectorAll('#pluginList .switch').forEach(function(sw){
+    var k = sw.getAttribute('data-plugin');
+    ans[k] = sw.classList.contains('on');
+  });
+  return ans;
+}
+
+function doSubmit(){
+  if (submitting) return;
+  if (!state.persona.draft || !state.persona.written){
+    state.screen = 'persona'; show('persona');
+    showErr('errPersona', '角色设定还没写入。先跟引导助手聊一句，确认左边预览后点「确定，写入设定」。');
+    return;
+  }
+  if (!state.world.draft || !state.world.written){
+    state.screen = 'world'; show('world');
+    showErr('errWorld', '世界观还没写入。跟引导助手说一句（什么都不填也能直接发），确认左边预览后点「确定，写入设定」。');
+    return;
+  }
+  if (state.lexicon.draft && !state.lexicon.skipped && !state.lexicon.written){
+    state.screen = 'lexicon'; show('lexicon');
+    showErr('errLexicon', '生活词表这一版还没写入：确认左边预览后点「确定，写入设定」，或者点「这一项先跳过」。');
+    return;
+  }
+  var err = checkScreen('prefs');
+  if (err){ showErr('errPrefs', err); return; }
+  var answers = collectPlugins(collectAnswers());
+  submitting = true;
+  var btn = el('btnNext');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span>正在创建…';
+  api.submit(answers).then(function(r){
+    submitting = false;
+    btn.disabled = false;
+    btn.textContent = '完成初始化';
+    if (r && r.ok){
+      renderDone(answers);
+      show('done');
+    } else {
+      showErr('errPrefs', (r && r.message) || '初始化失败，请重试');
+    }
+  }).catch(function(e){
+    submitting = false;
+    btn.disabled = false;
+    btn.textContent = '完成初始化';
+    showErr('errPrefs', String(e));
+  });
+}
+
+function renderDone(a){
+  var p = currentProvider();
+  var rows = [];
+  rows.push('<div><span class="k">角色</span><b>' + esc(a.persona_name) + '</b>'
+    + (a.short_name && a.short_name !== a.persona_name ? '（' + esc(a.short_name) + '）' : '')
+    + ' · 模型 <b>' + esc(p ? (p.label || p.name) : a.provider) + '</b></div>');
+  rows.push('<div><span class="k">称呼</span>TA 叫你「<b>' + esc(a.call_user || a.user_name || '你') + '</b>」</div>');
+  rows.push('<div><span class="k">你的信息</span>' + esc(a.user_name || '你') + ' · ' + esc(a.user_gender || '男') + ' · ' + esc(a.user_profile_line || USER_DEFAULT_PROFILE) + ' · 所在地：' + esc(a.user_place || '—') + ' · ' + esc(a.user_background || USER_DEFAULT_BACKGROUND) + '</div>');
+  var wmOne = a.world_mode === 'one';
+  var _gi = (GEO_INFO[a.world_geo] || GEO_INFO.same_city);
+  if (wmOne){
+    rows.push('<div><span class="k">世界观</span>同一个世界（<b>' + esc(_gi.label) + '</b>）：TA 住「<b>' + esc(a.world_near || _gi.near) + '</b>」，你住「<b>' + esc(a.world_far || _gi.far) + '</b>」（各自过日子，平时手机联系，见面就在跟前）</div>');
+  } else {
+    rows.push('<div><span class="k">世界观</span>两个世界 + 一扇门：TA 住「<b>' + esc(a.world_near || '这边') + '</b>」，你住「<b>' + esc(a.world_far || '那边') + '</b>」，门叫「<b>' + esc(a.world_gate || '门') + '</b>」（只有你能开）</div>');
+  }
+
+  var tl = [];
+  if (a.persona_birth) tl.push('TA 生日 ' + a.persona_birth);
+  if (a.persona_enroll_year) tl.push('TA 入学 ' + a.persona_enroll_year);
+  if (a.user_birth) tl.push('你生日 ' + a.user_birth);
+  if (a.user_enroll_year) tl.push('你入学 ' + a.user_enroll_year);
+  if (a.together_date) tl.push('在一起 ' + a.together_date);
+  rows.push('<div><span class="k">时间线</span>' + (tl.length ? esc(tl.join(' · ')) : '未填（可之后编辑 api_brain/time_anchors.json）') + '</div>');
+
+  rows.push('<div><span class="k">生活词表</span>' + (a.anchor_words && a.anchor_words.length ? '锚词：' + esc(a.anchor_words.join(' / ')) : '未填（沿用内置示例词表）') + '</div>');
+
+  var plugins = [];
+  if (a.plugin_warp) plugins.push(wmOne ? '见面 / 各自忙' : '去那边');
+  if (a.plugin_qq) plugins.push('QQ 链路');
+  if (a.plugin_phone) plugins.push('手机端');
+  if (a.plugin_memory) plugins.push('记忆网络');
+  if (a.plugin_background) plugins.push('聊天背景');
+  rows.push('<div><span class="k">主动消息</span>' + (a.proactive_enabled ? ('开（' + esc(a.proactive_window_start) + '–' + esc(a.proactive_window_end) + '，每日最多 ' + esc(a.proactive_max_per_day || '5') + ' 条）') : '关') + '</div>');
+  rows.push('<div><span class="k">玩法插件</span>' + (plugins.length ? esc(plugins.join(' / ')) : '全关（仅文字聊天）') + '</div>');
+  rows.push('<div><span class="k">本地文件</span>人格设定、生活素材、记忆模板与配置已生成到本地目录</div>');
+  el('doneSummary').innerHTML = rows.join('');
+}
+
+/* ---------- 事件绑定 ---------- */
+el('btnClose').onclick = function(){ if (api) api.cancel(); else window.close(); };
+el('btnNext').onclick = goNext;
+el('btnPrev').onclick = goPrev;
+el('btnEye').onclick = function(){
+  var k = el('inpKey');
+  k.type = k.type === 'password' ? 'text' : 'password';
+};
+
+/* 性别单选（男→他 / 女→她） */
+el('segGender').querySelectorAll('button').forEach(function(b){
+  b.onclick = function(){
+    state.gender = b.getAttribute('data-v');
+    el('segGender').querySelectorAll('button').forEach(function(x){ x.className = (x===b)?'sel':''; });
+    updateUserPreview();
+  };
+});
+
+/* 开关（主动消息 + 插件） */
+el('swProactive').onclick = function(){ this.classList.toggle('on'); updatePrefsPreview(); };
+document.querySelectorAll('#pluginList .switch').forEach(function(sw){
+  sw.onclick = function(){ this.classList.toggle('on'); updatePrefsPreview(); };
+});
+
+/* 高级折叠 */
+document.querySelectorAll('.adv-head').forEach(function(h){
+  h.onclick = function(){ h.parentElement.classList.toggle('open'); };
+});
+
+/* ---------- 自绘窗口：拖标题栏移动 + 拖边缘/四角缩放（frameless 没有系统边框） ---------- */
+var winDrag = null;
+function titleDown(e){
+  if (e.button !== 0) return;
+  if (e.target.closest('button')) return;   /* 标题栏上的 ✕ 等按钮不触发拖动 */
+  if (!api || !api.get_win_rect) return;
+  winDrag = { sx: e.screenX, sy: e.screenY, lx: e.screenX, ly: e.screenY, wx: 0, wy: 0, ready: false };
+  e.preventDefault();
+  api.get_win_rect().then(function(r){
+    if (!winDrag || !r) { winDrag = null; return; }
+    winDrag.wx = r.x; winDrag.wy = r.y; winDrag.ready = true;
+    api.move_to(winDrag.wx + (winDrag.lx - winDrag.sx), winDrag.wy + (winDrag.ly - winDrag.sy));
+  }).catch(function(){ winDrag = null; });
+}
+window.addEventListener('mousemove', function(e){
+  if (winDrag){
+    winDrag.lx = e.screenX; winDrag.ly = e.screenY;
+    if (winDrag.ready){
+      api.move_to(winDrag.wx + (e.screenX - winDrag.sx), winDrag.wy + (e.screenY - winDrag.sy));
+    }
+  }
+  szMove(e);
+});
+window.addEventListener('mouseup', function(){ winDrag = null; szEnd(); });
+document.querySelector('.titlebar').addEventListener('mousedown', titleDown);
+
+/* 边缘缩放：一次原子 set_rect（位置+尺寸一起设），避免先移后缩互相覆盖 */
+var szState = null, szPending = null;
+function szStart(e, d){
+  if (e.button !== 0) return;
+  if (!api || !api.get_win_rect || !api.set_rect) return;
+  e.preventDefault();
+  szPending = { d: d, sx: e.screenX, sy: e.screenY };
+  api.get_win_rect().then(function(r){
+    if (!szPending || !r) { szPending = null; return; }
+    var p = szPending; szPending = null;
+    szState = { d: p.d, sx: p.sx, sy: p.sy, x: r.x, y: r.y, w: r.width, h: r.height, raf: 0 };
+    document.body.classList.add('sz-ing');
+  }).catch(function(){ szPending = null; });
+}
+function szCalc(s, dx, dy){
+  var nw = s.w, nh = s.h, nx = s.x, ny = s.y;
+  if (s.d.indexOf('e') >= 0) nw = s.w + dx;
+  if (s.d.indexOf('s') >= 0) nh = s.h + dy;
+  if (s.d.indexOf('w') >= 0) { nw = s.w - dx; nx = s.x + dx; }
+  if (s.d.indexOf('n') >= 0) { nh = s.h - dy; ny = s.y + dy; }
+  /* 左/上边夹到最小尺寸时位置要锚住另一侧，否则继续拖会变成移动窗口 */
+  if (s.d.indexOf('w') >= 0 && nw < 840) { nw = 840; nx = s.x + (s.w - nw); }
+  if (s.d.indexOf('n') >= 0 && nh < 620) { nh = 620; ny = s.y + (s.h - nh); }
+  return { x: Math.round(nx), y: Math.round(ny), w: Math.round(nw), h: Math.round(nh) };
+}
+function szMove(e){
+  if (szPending){ szPending.sx = e.screenX; szPending.sy = e.screenY; return; }
+  if (!szState) return;
+  e.preventDefault();
+  var s = szState;
+  var cur = szCalc(s, e.screenX - s.sx, e.screenY - s.sy);
+  if (!s.raf){
+    s.raf = requestAnimationFrame(function(){
+      if (szState !== s) return;
+      s.raf = 0;
+      api.set_rect(cur.x, cur.y, cur.w, cur.h);
+    });
+  }
+}
+function szEnd(){ szPending = null; if (!szState) return; szState = null; document.body.classList.remove('sz-ing'); }
+el('sz').addEventListener('mousedown', function(e){
+  var h = e.target.closest('.sz-h');
+  if (h) szStart(e, h.getAttribute('d'));
+});
+
+/* ---------- 启动 ----------
+   pywebview 6 的 window.pywebview.api 是页面加载后才注入的（pywebviewready 事件）；
+   不能在 <script> 开头就把它存进变量——那样拿到的可能是 null，界面会一直报「未就绪」。
+   这里每次启动时现场读取，并带轮询重试兜底。 */
+var __booted = false;
+function tryGetApi(){
+  try { return (window.pywebview && window.pywebview.api) || null; } catch (e) { return null; }
+}
+function showBridgeErr(){
+  document.body.innerHTML = '<div style="padding:60px 40px;color:#9ba1a8;text-align:center;line-height:2">'
+    + '无法连接后端桥（pywebview 未就绪）。<br>请用 .venv 的 pythonw 启动 setup_gui.pyw（或双击 初始化.bat）。<br>'
+    + '<button onclick="location.reload()" style="margin-top:12px;padding:8px 18px;border-radius:8px;border:1px solid #444;background:#2a2c33;color:#e9eaec;cursor:pointer;font-family:inherit">重试</button></div>';
+}
+function boot(){
+  if (__booted) return true;
+  api = tryGetApi() || api;
+  if (!api) return false;
+  __booted = true;
+  api.list_providers().then(function(r){
+    if (r && !r.error && Array.isArray(r)){
+      providers = r;
+      if (providers.length && !providers.some(function(p){ return p.name === state.provider; })){
+        state.provider = providers[0].name;
+      }
+      renderProviders();
+      updateUserPreview();
+      updateTimelinePreview();
+      updatePrefsPreview();
+      show('welcome');
+    } else {
+      document.body.innerHTML = '<div style="padding:60px 40px;color:#e05c5c;text-align:center">读取模型列表失败：' + esc((r && r.error) || String(r)) + '</div>';
+    }
+  }).catch(function(e){
+    document.body.innerHTML = '<div style="padding:60px 40px;color:#e05c5c;text-align:center">读取模型列表失败：' + esc(String(e)) + '</div>';
+  });
+  return true;
+}
+function waitAndBoot(){
+  var n = 0;
+  (function tick(){
+    if (boot()) return;
+    n += 1;
+    if (n > 60){ showBridgeErr(); return; }
+    setTimeout(tick, 150);
+  })();
+}
+window.addEventListener('pywebviewready', waitAndBoot);
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', waitAndBoot);
+else waitAndBoot();
+</script>
+</body>
+</html>

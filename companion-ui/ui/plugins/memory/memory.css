@@ -1,0 +1,142 @@
+/* ---------- 记忆面板（记忆面板嵌入方案 阶段1：只读） ---------- */
+#memmask{position:fixed; inset:0; z-index:40; background:rgba(0,0,0,.35);
+  opacity:0; visibility:hidden; transition:.2s}
+#memmask.on{opacity:1; visibility:visible}
+#mempool{
+  display:none; position:fixed; left:50%; top:50%; z-index:41; flex-direction:column;
+  width:min(880px, calc(100vw - 40px)); height:min(620px, calc(100vh - 90px));
+  transform:translate(-50%,-50%);
+  background:var(--panel); border:1px solid var(--line2); border-radius:16px;
+  box-shadow:0 22px 60px rgba(0,0,0,.6); padding:16px 18px 14px;
+  color:var(--text); font-size:var(--fs-body);
+}
+#mempool.on{display:flex}
+#mempool .mp-head{display:flex; align-items:center; gap:10px; margin-bottom:8px}
+#mempool .mp-title{flex:1; font-family:var(--font-title); font-weight:600;
+  font-size:calc(var(--fs-tname) + 2px)}
+#mempool .mp-head .hc-close{position:static; background:var(--raise);
+  border:1px solid var(--line); border-radius:9px; width:28px; height:28px;
+  color:var(--dim); cursor:pointer; font-size:13px; line-height:1}
+#mempool .mp-head .hc-close:hover{color:var(--text); background:var(--hover)}
+#mempool .mp-sum{font-size:var(--fs-sm); color:var(--dim); padding:8px 12px;
+  background:var(--panel2); border:1px solid var(--line); border-radius:10px;
+  margin-bottom:10px; line-height:1.7}
+#mempool .mp-sum b{color:var(--text); font-variant-numeric:tabular-nums}
+#mempool .mp-sum b.mp-hot{color:#ffb454}
+#mempool .mp-sum .mp-k{color:var(--dim2); margin-right:2px}
+#mempool .mp-tabs{display:flex; gap:8px; margin-bottom:10px}
+#mempool .mptab{font:inherit; font-size:var(--fs-xsm); padding:6px 16px; border-radius:9px;
+  cursor:pointer; background:var(--raise); border:1px solid var(--line); color:var(--dim)}
+#mempool .mptab.on{background:var(--accent-btn-soft); border-color:var(--accent-btn-line); color:var(--accent2)}
+#mempool .mptab:hover{color:var(--text)}
+#mempool .mp-body{flex:1; min-height:0; display:flex; flex-direction:column}
+#mempool .mp-page{flex:1; min-height:0; display:flex; flex-direction:column}
+#mempool .mp-inprow{display:flex; gap:8px; margin-bottom:10px}
+#mempool #mpinp{flex:1; font:inherit; font-size:var(--fs-body); padding:9px 12px;
+  background:var(--panel2); border:1px solid var(--line2); border-radius:10px; color:var(--text);
+  outline:none}
+#mempool #mpinp:focus{border-color:var(--accent)}
+#mempool .sbtn{font:inherit; font-size:var(--fs-xsm); padding:7px 18px; border-radius:9px;
+  cursor:pointer; background:var(--raise); border:1px solid var(--line2); color:var(--text)}
+#mempool .sbtn:hover{background:var(--hover)}
+#mempool #mpres{flex:1; min-height:0; overflow-y:auto; padding-right:4px}
+#mempool #mpbrowse{flex:1; min-height:0; overflow-y:auto; padding-right:4px}
+#mempool .mp-sec{font-size:var(--fs-xxsm); color:var(--dim2); margin:12px 2px 6px;
+  letter-spacing:.03em; display:flex; align-items:center; gap:6px}
+#mempool .mp-cnt{background:var(--raise); border:1px solid var(--line); border-radius:8px;
+  padding:0 7px; font-variant-numeric:tabular-nums; color:var(--dim)}
+#mempool .mp-list{display:flex; flex-direction:column; gap:3px}
+#mempool .mp-list.tall{max-height:none}
+#mempool .mp-item{display:flex; align-items:center; gap:8px; padding:6px 10px;
+  background:var(--panel2); border:1px solid var(--line); border-radius:9px; font-size:var(--fs-sm)}
+#mempool .mp-item.hi{border-color:var(--accent-btn-line); background:var(--accent-btn-soft)}
+#mempool .mp-item .mp-t{flex:1; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#mempool .mp-item .mp-m{color:var(--dim2); font-size:var(--fs-xxsm); margin-left:6px}
+#mempool .mp-item .mp-s{font-variant-numeric:tabular-nums; color:var(--accent2);
+  font-weight:600; min-width:26px; text-align:right}
+#mempool .mp-note{font-size:var(--fs-xsm); color:var(--dim2); padding:4px 2px}
+#mempool .mp-prefix{font-size:var(--fs-xsm); padding:8px 12px; background:var(--accent-btn-soft);
+  border:1px dashed var(--accent-btn-line); border-radius:10px; color:var(--text); margin-bottom:4px}
+#mempool .mp-prefix code{color:var(--accent2)}
+#mempool .mp-empty{font-size:var(--fs-sm); color:var(--dim2); padding:22px 8px; text-align:center}
+#mempool .mp-foot{display:flex; justify-content:flex-end; margin-top:10px}
+
+#mempool .repq{display:block; font-size:var(--fs-xsm); color:var(--dim2);
+  padding:4px 9px 6px; margin-bottom:5px; background:var(--panel2);
+  border-left:3px solid var(--accent2); border-radius:6px;
+  overflow:hidden; text-overflow:ellipsis; white-space:nowrap; line-height:1.5}
+
+#mempool .repq .rp-who{color:var(--accent2); font-weight:600; margin-right:6px}
+
+/* 记忆面板 阶段2：条目浏览（候选页 2026-12-07 删，.mp-cand-meta 仍被浏览页复用） */
+.mp-browse .mp-item{display:flex; align-items:center; justify-content:space-between; gap:10px}
+.mp-cand-meta{font-size:var(--fs-xsm); color:var(--dim2); margin-top:2px}
+.mp-btn{border:1px solid var(--line2); background:var(--panel); color:var(--text);
+  border-radius:8px; padding:4px 12px; font:inherit; font-size:var(--fs-xsm); cursor:pointer; transition:.15s}
+.mp-btn:hover{border-color:var(--accent-line); color:var(--accent-text)}
+.mp-btn.ok{background:rgba(46,184,114,.12); border-color:rgba(46,184,114,.35); color:#5fd6a0}
+.mp-btn.ok:hover{background:rgba(46,184,114,.22)}
+.mp-btn.danger{background:rgba(240,113,113,.10); border-color:rgba(240,113,113,.32); color:#f48a8a}
+.mp-btn.danger:hover{background:rgba(240,113,113,.20)}
+.mp-tag.warn{font-size:10.5px; color:#f5b95e; border:1px solid rgba(245,166,35,.35);
+  border-radius:6px; padding:1px 6px; margin-left:8px; vertical-align:2px}
+.mp-item .mp-cand-meta{display:block; font-size:var(--fs-xsm); color:var(--dim2); margin-top:2px}
+
+/* 记忆面板：条目浏览可点 + 详情小卡片 */
+#mempool .mp-item.mp-brow{cursor:pointer; transition:.15s}
+#mempool .mp-item.mp-brow:hover{border-color:var(--accent-btn-line); background:var(--accent-btn-soft)}
+#mempool .mp-item.mp-brow.cur{border-color:var(--accent); box-shadow:0 0 0 1px var(--accent-line)}
+#mempool .mp-more{color:var(--dim2); font-size:15px; line-height:1; opacity:0; transition:.15s; flex:0 0 auto}
+#mempool .mp-brow:hover .mp-more{opacity:1}
+.memcard{
+  position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+  width:min(430px, 92%); max-height:72%; overflow-y:auto; z-index:5;
+  background:var(--panel2); border:1px solid var(--accent-btn-line); border-radius:14px;
+  box-shadow:0 18px 50px rgba(0,0,0,.55); padding:16px 18px;
+}
+.memcard .mc-head{display:flex; align-items:center; gap:10px; margin-bottom:10px}
+.memcard .mc-title{flex:1; font-family:var(--font-title); font-weight:600;
+  font-size:calc(var(--fs-tname) + 1px); color:var(--text); line-height:1.4}
+.memcard .mc-x{background:var(--raise); border:1px solid var(--line); border-radius:8px;
+  width:24px; height:24px; color:var(--dim); cursor:pointer; font-size:12px; line-height:1; flex:0 0 auto}
+.memcard .mc-x:hover{color:var(--text); background:var(--hover)}
+.memcard .mc-note{font-size:var(--fs-sm); color:var(--text); line-height:1.8;
+  white-space:pre-wrap; margin-bottom:12px}
+.memcard .mc-chips{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:10px}
+.memcard .mc-chip{font-size:var(--fs-xxsm); padding:3px 10px; border-radius:20px;
+  background:var(--raise); border:1px solid var(--line); color:var(--dim)}
+.memcard .mc-chip.mood{color:var(--accent-text); border-color:var(--accent-btn-line);
+  background:var(--accent-btn-soft)}
+.memcard .mc-tags{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px}
+.memcard .mc-tag{font-size:var(--fs-xxsm); color:var(--dim2); border:1px dashed var(--line2);
+  border-radius:6px; padding:2px 8px}
+.memcard .mc-keys{font-size:var(--fs-xxsm); color:var(--dim2)}
+
+/* 记忆面板 第五页 · 待固化·拍板（2026-10-15） */
+#mempool #mpboard{flex:1; min-height:0; overflow-y:auto; padding-right:4px;
+  display:flex; flex-direction:column}
+#mempool .mp-board-cols{flex:1; min-height:0; display:flex; gap:12px}
+#mempool .mp-board-col{flex:1; min-width:0; display:flex; flex-direction:column}
+#mempool .mp-board-col .mp-list{flex:1; min-height:0; overflow-y:auto; padding-right:2px}
+#mempool .mp-board-item{display:flex; align-items:center; gap:8px; cursor:pointer; user-select:none}
+#mempool .mp-board-item:hover{border-color:var(--accent-btn-line)}
+#mempool .mp-board-item.mp-board-dim{opacity:.55}
+#mempool .mp-board-item.mp-board-dim:hover{border-color:var(--line)}
+#mempool .mp-board-check{flex:0 0 auto; margin:0; cursor:pointer; accent-color:var(--accent)}
+#mempool .mp-board-drop{flex:0 0 auto; width:20px; height:20px; line-height:18px; text-align:center;
+  border-radius:6px; color:var(--dim2); cursor:pointer; font-size:12px; user-select:none}
+#mempool .mp-board-drop:hover{color:#f48a8a; background:rgba(240,113,113,.12)}
+#mempool .mp-board-item .mp-t{flex:1; color:var(--text); overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; font-size:var(--fs-sm); cursor:pointer}
+#mempool .mp-board-item .mp-t.exp{white-space:normal; overflow:visible; text-overflow:unset;
+  word-break:break-all; line-height:1.55; cursor:default}
+#mempool .mp-board-item .mp-tag{flex:0 0 auto; font-size:10.5px; padding:1px 6px; border-radius:6px}
+#mempool .mp-board-item .mp-tag.ok{color:#5fd6a0; border:1px solid rgba(46,184,114,.35);
+  background:rgba(46,184,114,.10)}
+#mempool .mp-board-item .mp-tag.mp-dim{color:var(--dim2); border:1px dashed var(--line2)}
+#mempool .mp-board-foot{display:flex; align-items:center; justify-content:space-between;
+  gap:10px; margin-top:10px; padding-top:10px; border-top:1px solid var(--line)}
+#mempool .mp-board-foot .mp-note{flex:1; font-size:var(--fs-xsm); color:var(--dim2)}
+#mempool .mp-board-btns{display:flex; gap:8px; flex:0 0 auto}
+#mempool .mp-board-foot .mp-btn{flex:0 0 auto}
+#mempool .mp-board-foot .mp-btn:disabled{opacity:.45; cursor:not-allowed}

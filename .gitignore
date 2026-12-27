@@ -1,0 +1,103 @@
+# ============================================================
+# AI 陪伴引擎（开源版）· .gitignore
+#
+# 只跟踪框架代码；一切个人数据（人格 / 记忆 / 对话 / 凭据 / 运行态）不入库。
+# ============================================================
+
+# ---- 个人配置与凭据 ----
+.env
+*.key
+*_key.txt
+api_brain/brain_config.json
+api_brain/world.json
+api_brain/time_anchors.json
+api_brain/instance_lexicon.json
+api_brain/chain_events.json
+api_brain/chain_events_archive.json
+api_brain/voice_state.json
+api_brain/important_dates.json
+api_brain/proactive_state.json
+api_brain/explore_refs.json
+api_brain/explore_state.json
+api_brain/.last_panel_backup.json
+api_brain/.board_request.json
+api_brain/.board_response.json
+
+# provider 配置：可随库带无 key 模板；用户填了 key 的本地文件不入库
+api_brain/providers/*.json
+!api_brain/providers/_template.json
+!api_brain/providers/deepseek.json
+!api_brain/providers/lmstudio.json
+
+# ---- 角色数据（换角色 = 换一组本地数据，不入库）----
+api_brain/personas/*
+!api_brain/personas/_example.json
+
+companion-ui/人格/
+companion-ui/他/
+companion-ui/聊天记录/
+companion-ui/记忆/
+companion-ui/桌面预览/
+companion-ui/语音缓存/
+companion-ui/语音demo/
+companion-ui/runtime/audio_clips/
+companion-ui/runtime/spk_cache/
+companion-ui/runtime/spk_*.pt
+companion-ui/runtime/tts_config.json
+# 头像目录只忽略实例头像，中性默认头像要入库（否则 clone 后头像裂图）
+companion-ui/ui/avatar/*
+!companion-ui/ui/avatar/default_avatar.png
+companion-ui/ui/plugins/background/assets/
+companion-ui/ui_recent_faces.json
+companion-ui/.mobile_auth.json
+companion-ui/.audio_secret
+companion-ui/.ui_state.json
+companion-ui/.sim_session.json
+companion-ui/.sim_window.json
+companion-ui/.sim_presence.json
+companion-ui/.offline_pending.json
+companion-ui/.reply_request.json
+companion-ui/.reply_response.json
+companion-ui/.pending.json
+companion-ui/.send_request.json
+companion-ui/.workbuddy/
+companion-ui/tools/tts-train/
+companion-ui/tools/migration/
+companion-ui/runtime/qqbot/official_openid_map.json
+
+# ---- 运行态数据 ----
+api_brain/memories/
+api_brain/models/
+api_brain/logs/
+logs/
+*.log
+*.log.*
+*.out
+*.pid
+*.tmp
+*.temp
+.brain_status.json
+
+# ---- 备份 ----
+*.bak
+*.bak-*
+bak_*/
+备份/
+旧备份/
+
+# ---- 消息桥 / 本地客户端（体积大且含账号痕迹）----
+NapCat/
+node_modules/
+
+# ---- 环境与工具 ----
+.venv/
+python311/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.vscode/
+.idea/
+.trae/
+.wbtmp/

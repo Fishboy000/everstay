@@ -1,0 +1,73 @@
+    <div id="qqmask"></div>
+    <div id="qqpool" role="dialog" aria-label="QQ 链路">
+      <div class="mp-head">
+        <div class="mp-title">QQ 链路</div>
+        <button class="hc-close" id="qqclose" title="关闭 (Esc)">✕</button>
+      </div>
+      <div class="pp-status" id="qqstatus">加载中…</div>
+
+      <!-- 双入口切换（2026-10-17 QQ链路双入口 S6）：两条互斥，共用 3002 与 .bridge.lock -->
+      <div class="qq-lane" id="qqlane">
+        <button class="qq-lane-tab" id="qlanebtn-napcat" data-lane="napcat">大号 · NapCat</button>
+        <button class="qq-lane-tab" id="qlanebtn-bot" data-lane="bot">小号 · 官方</button>
+      </div>
+      <div class="qq-lane-note" id="qlanenote">…</div>
+      <!-- 消息聚合等待（2026-12-26）：两条线共用同一份配置 → 放双入口 tab 下方公共区；点选即写盘、桥热读取立即生效 -->
+      <div class="qq-agg">
+        <div class="qq-agg-head">
+          <span class="qq-k">消息聚合等待</span>
+          <span class="qq-agg-cur" id="qqaggcur">…</span>
+        </div>
+        <div class="qq-agg-btns" id="qqaggbtns">
+          <button class="qq-agg-btn" data-sec="30">30秒</button>
+          <button class="qq-agg-btn" data-sec="45">45秒</button>
+          <button class="qq-agg-btn" data-sec="60">60秒</button>
+          <button class="qq-agg-btn" data-sec="90">90秒</button>
+          <button class="qq-agg-btn" data-sec="120">120秒</button>
+          <button class="qq-agg-btn" data-sec="180">180秒</button>
+        </div>
+        <div class="qq-agg-hint">最后一条消息后静默这么久再回，打长段不容易被打断 · 两条线共用，点选即生效</div>
+      </div>
+
+      <!-- 子页 1：大号（NapCat）——原有整套内容，一项未删 -->
+      <div class="qq-page" id="qqpage-napcat">
+        <div class="qq-top"><span class="qq-k">主动消息投递</span><span class="qq-v" id="qqtarget">…</span></div>
+        <div class="qq-list">
+          <div class="qq-item"><span class="qq-k">QQ 客户端</span><span class="qq-v" id="qqproc">…</span></div>
+          <div class="qq-item"><span class="qq-k">NapCat</span><span class="qq-v" id="qqnap">…</span></div>
+          <div class="qq-item"><span class="qq-k">Bridge（进程）</span><span class="qq-v" id="qqbridge">…</span></div>
+          <div class="qq-item"><span class="qq-k">守护 watchdog</span><span class="qq-v" id="qqwatchdog">…</span></div>
+        </div>
+        <div class="qq-mode" id="qqmode">当前模式：…</div>
+        <div class="qq-warn" id="qqwarn" style="display:none">⚠️ 在那边时，QQ 上角色会说"你就在我旁边" —— 别在这时开 QQ</div>
+        <div class="qq-qr" id="qqqr" style="display:none">
+          <div class="qq-qr-box" id="qqqrbox"></div>
+          <div class="qq-qr-hint" id="qqqrhint">用手机 QQ 扫这个码登录</div>
+        </div>
+        <div class="qq-note">⚠️ 启动约需 35 秒（QQ 客户端由 NapCat 启动器带起，不强关已开的 QQ）；完成后若未登录需扫码</div>
+      </div>
+
+      <!-- 子页 2：小号（QQBot 官方）——无客户端、无二维码，走官方 API 长连 -->
+      <div class="qq-page" id="qqpage-bot" style="display:none">
+        <div class="qq-top"><span class="qq-k">主动消息投递</span><span class="qq-v" id="qqbtarget">…</span></div>
+        <div class="qq-list">
+          <div class="qq-item"><span class="qq-k">Bridge（进程）</span><span class="qq-v" id="qqbbridge">…</span></div>
+          <div class="qq-item"><span class="qq-k">官方 API 连接</span><span class="qq-v" id="qqbconn">…</span></div>
+          <div class="qq-item"><span class="qq-k">守护 watchdog</span><span class="qq-v" id="qqbwatchdog">…</span></div>
+          <div class="qq-item"><span class="qq-k">监听端口 3002</span><span class="qq-v" id="qqbport">…</span></div>
+        </div>
+        <div class="qq-mode" id="qqbmode">当前模式：…</div>
+        <div class="qq-warn" id="qqbwarn" style="display:none">⚠️ 在那边时，QQ 上角色会说"你就在我旁边" —— 别在这时开 QQ</div>
+        <div class="qq-note">ℹ️ 小号用官方 QQ Bot API，<b>没有 AppID/Secret 之外的客户端</b>，也不需要扫码；
+          凭据在 <code>companion-ui\runtime\qqbot\.env</code>。启动即连，断了由 watchdog 拉起。</div>
+        <div class="qq-note" id="qqbwarn2">⚠️ 两条线互斥：起小号会自动停大号（NapCat + QQ 客户端），反之亦然</div>
+      </div>
+
+      <div class="mp-foot">
+        <button class="sbtn" id="qqstart">启动 QQ 链路</button>
+        <button class="sbtn" id="qqstop">停止</button>
+        <button class="sbtn" id="qqrefresh">刷新</button>
+        <span class="sp"></span>
+        <button class="sbtn" id="qqadmin">打开完整管理后台 ↗</button>
+      </div>
+    </div>

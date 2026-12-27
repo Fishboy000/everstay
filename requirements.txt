@@ -1,0 +1,12 @@
+# 核心依赖：两个第三方包（其余全部是 Python 标准库）
+# 2026-10-20 实测：项目自带 python311 里装的是 pywebview 6.2.1 / cnlunar 0.2.4；
+#                 本文件在干净 venv 里安装验证通过（见 依赖扫描报告.md）
+pywebview>=5.0
+cnlunar>=0.2.4
+
+# ── 以下是「可选能力」的软依赖，默认不装。代码对它们全部做了降级，缺了不影响纯文字对话 ──
+# cnlunar 已于 2026-10-20 **升为核心依赖**（见上面安装行）——农历 / 节气 / 节日注记
+#                        （api_brain/xlib/env_notes.py；缺库时注记静默为空）
+# Pillow                  管理工具二维码预览、旧 QQ 分身表情渲染（manager/admin_tool.pyw、QQ分身/sim_chat.pyw）
+# requests + websockets   QQ 适配器（companion-ui/runtime/qqbot/qq_bridge_v2.py，依赖 NapCat，不进核心）
+# torch / torchaudio / numpy / cosyvoice   语音合成，见 requirements-voice.txt
