@@ -549,6 +549,8 @@ def load_important_dates() -> list:
                         "who": str(x.get("who") or "").strip(),
                         "since": x.get("since")})
         return out
+    except FileNotFoundError:
+        return []                      # 可选文件未创建属正常态，不刷告警
     except Exception as e:
         log.warning(f"[重要日子] 读取失败（已忽略）: {e}")
         return []
@@ -583,8 +585,10 @@ def important_date_note(now=None, dates=None) -> str:
         _raw = json.loads(IMPORTANT_DATES_FILE.read_text(encoding="utf-8"))
         if _raw.get("window_days"):
             days = int(_raw["window_days"])
+    except FileNotFoundError:
+        pass
     except Exception:
-        log.warning("[important_date_note] 静默异常（原 except: pass）", exc_info=True)
+        log.warning("[important_date_note] 读取 window_days 失败（已忽略）")
     x, d = pick_important_date(load_important_dates() if dates is None else dates, now, days)
     if not x:
         return ""

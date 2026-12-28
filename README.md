@@ -199,7 +199,7 @@
 
 ## 软件内更新
 
-设置 → 通用 页底部有「更新」：点「检查更新」按根目录 `VERSION` 文件比对 GitHub 仓库上的最新版本，有新版就出现「立即更新」——下载最新代码并**只覆盖程序文件**；用户数据（`brain_config.json`、`world.json`、`personas/`、`人格/`、`记忆/`、`他/`、`聊天记录/`、`providers/` 里的自己的 key、角色头像、`.env` 等）都在保护名单里，一律不覆盖。被替换的旧文件会先备份到 `更新备份/<时间戳>/`，更新后重启聊天窗和大脑生效。
+设置 → 通用 页底部有「更新」：点「检查更新」按根目录 `VERSION` 文件比对 GitHub 仓库上的最新版本，有新版就出现「立即更新」——下载最新代码并**只覆盖程序文件**；用户数据（`brain_config.json`、`world.json`、`personas/`、`人格/`、`记忆/`、`他/`、`聊天记录/`、`providers/` 里自己的 `custom.json` / `aux.json` 与已填的 `api_key`、角色头像、`.env` 等）都在保护名单里，一律不覆盖。随库自带的预设 provider 文件（如 `deepseek.json`、`ark.json`）可随更新补齐或更新模型字段，但会保留你填过的 `api_key`。被替换的旧文件会先备份到 `更新备份/<时间戳>/`，更新后重启聊天窗和大脑生效。
 
 - 更新源默认 `Fishboy000/everstay`，可用 `brain_config.json` 的 `"update": {"repo": "owner/repo", "mirror": "镜像前缀"}`，或环境变量 `EVERSTAY_UPDATE_REPO` / `EVERSTAY_UPDATE_MIRROR` 覆盖（访问 GitHub 不畅时填镜像前缀，形如 `https://ghproxy.net/`）。
 - 自己发新版：把根目录 `VERSION` 改大（如 `0.1.1`）并 push 到 main，用户端就能检查到。

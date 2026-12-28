@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """
 setup.py · 首次运行初始化向导（分板块引导）
 
@@ -2446,7 +2446,7 @@ def draft_persona(direction="", name="", user_name="", user_pronoun="他", world
         except Exception as e:
             notes.append(f"AI 这次没生成成（{e}）。")
             new_preview = base_text
-            say = "接口这会儿没连上，上一版先给你留着；你的意见我记下了，稍后再发一次，或者检查下第①步的模型服务。"
+            say = "这次没能生成成，上一版先给你留着；你的意见我记下了，稍后再发一次，或者检查下第①步的模型服务。"
             diff_ops, diff_stats, changed = [], {"add": 0, "del": 0}, []
         merged = dict(fallback)
         parsed_new = parse_persona_preview_draft(new_preview) if new_preview else {}
@@ -2715,7 +2715,7 @@ def draft_world(direction="", history=None, feedback="", previous=None, edited_p
             notes.append(f"AI 这次没生成成（{e}）。")
             draft = _normalize_world_draft(base_draft, fallback, wm)
             new_preview = base_text
-            say = "接口这会儿没连上，上一版先留着；稍后再发一次，或者检查下第①步的模型服务。"
+            say = "这次没能生成成，上一版先留着；稍后再发一次，或者检查下第①步的模型服务。"
             diff_ops, diff_stats, changed = [], {"add": 0, "del": 0}, []
         assistant_content = json.dumps({"say": say, "changed": changed}, ensure_ascii=False)
         return {"ok": True, "say": say, "draft": draft, "preview": new_preview,
@@ -3353,7 +3353,7 @@ def draft_lexicon(direction="", persona=None, history=None, feedback="", previou
             notes.append(f"AI 这次没生成成（{e}）。")
             draft = _normalize_lex_draft(base_draft, fb_lex)
             new_preview = base_text
-            say = "接口这会儿没连上，上一版锚词先留着；稍后再发一次。"
+            say = "这次没能生成成，上一版锚词先留着；稍后再发一次。"
             diff_ops, diff_stats, changed = [], {"add": 0, "del": 0}, []
         assistant_content = json.dumps({"say": say, "changed": changed}, ensure_ascii=False)
         return {"ok": True, "say": say, "draft": draft, "preview": new_preview,
@@ -3855,13 +3855,13 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
             new_preview = _persona_preview_fix_header(preview_persona(fb_full, uname), (name or "").strip())
             done = True
             options = []
-            say = "接口这会儿没连上，我先按你的回答和默认模板把整份设定垫好了；你可以直接改左边，或稍后再试。"
+            say = "这次没能生成成，我先按你的回答和默认模板把整份设定垫好了；你可以直接改左边，或稍后再试。"
             life_in = {k: fb_full.get(k) for k in ("life_radius", "life_scenes", "life_objects", "life_people")}
         else:
             new_preview = base_text
             done = False
             options = _norm_options(None)
-            say = "接口这会儿没连上，左边先保持原样；稍后再答一次，或者直接手动改预览。"
+            say = "这次没能生成成，左边先保持原样；稍后再答一次，或者直接手动改预览。"
         changed = []
 
     # —— 合并草稿（预览反解 + 上一版 + AI 给的 life 字段）——
@@ -4202,7 +4202,7 @@ def guide_world(mode="answer", answer="", previous=None, edited_preview="", hist
                 changed = [labels[k] for k in ("near", "far", "gate", "summary") if k in required]
             new_preview = preview_world(draft)
             done, options = True, []
-            say = "接口这会儿没连上，我先按默认把世界观补齐了；左边可以直接改字，或者稍后再试。"
+            say = "这次没能生成成，我先按默认把世界观补齐了；左边可以直接改字，或者稍后再试。"
         else:
             draft = _normalize_world_draft(base_draft, blank_fb, wm)
             if wm == "one":
@@ -4211,7 +4211,7 @@ def guide_world(mode="answer", answer="", previous=None, edited_preview="", hist
             new_preview = display_text or _preview_world_interview(draft, filled)
             done = False
             options = _norm_options(None)
-            say = "接口这会儿没连上，上一版先留着；稍后再答一次。"
+            say = "这次没能生成成，上一版先留着；稍后再答一次。"
     else:
         complete = bool(finish) or required.issubset(filled)
         if complete:
@@ -4571,14 +4571,14 @@ def guide_lexicon(mode="answer", answer="", previous=None, edited_preview="", hi
                      "full": _normalize_lex_full({}, p, anchors[:8], base=base_full)}
             new_preview = preview_lexicon(draft, p).strip()
             done, options = True, []
-            say = "接口这会儿没连上，我先按角色设定和你的回答挑了这几个词，整套生活词表是按设定模板兜底的；左边可以直接改字或稍后再试。"
+            say = "这次没能生成成，我先按角色设定和你的回答挑了这几个词，整套生活词表是按设定模板兜底的；左边可以直接改字或稍后再试。"
         else:
             draft = {"anchors": anchors[:8], "dialect": _normalize_lex_dialect(dialect), "why": why}
             if base_full:
                 draft["full"] = base_full
             new_preview = display_text or preview_lexicon(draft, p).strip()
             done, options = False, _norm_options(None)
-            say = "接口这会儿没连上，左边先保持原样；稍后再发一次。"
+            say = "这次没能生成成，左边先保持原样；稍后再发一次。"
     else:
         # 够了（>=3 个）或 AI 自己说完成：收尾；不足 3 个则继续问
         done = (len(anchors) >= 3) or ai_done

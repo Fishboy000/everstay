@@ -79,6 +79,9 @@ _PROTECTED_FILES = {
 }
 # 允许覆盖的默认头像（其余 avatar/* 视为用户头像，保护）
 _DEFAULT_AVATARS = {"default_avatar.png", "default_avatar_female.png", "default_avatar_male.png"}
+# 随库自带、允许更新（但保留用户已填 api_key）的 provider 预设；custom / aux / 自建的不在其中
+_PRESET_PROVIDERS = {"_template", "ark", "dashscope", "deepseek", "kimi",
+                     "lmstudio", "ollama", "openai", "openrouter", "siliconflow", "zhipu"}
 # 隐藏文件里允许更新的几个
 _ALLOWED_DOTFILES = {".env.example", ".gitignore", ".gitattributes"}
 
@@ -211,9 +214,12 @@ def is_protected(rel: str) -> bool:
             return True
     if p.startswith(_PROTECTED_PREFIXES) or p in _PROTECTED_FILES:
         return True
-    # provider 配置：只允许更新 _template.json；用户自己的 provider JSON 不碰
+    # provider 配置：随库预设可更新（apply_update 会保留用户填过的 api_key）；
+    # custom.json / aux.json / 自建 provider 等用户自己的配置一律不碰
     if p.startswith("api_brain/providers/"):
-        return p != "api_brain/providers/_template.json"
+        if not base.endswith(".json") or p.count("/") != 2:
+            return True
+        return base[:-5] not in _PRESET_PROVIDERS
     # 角色 persona：只允许示例 _example.json；真实角色不碰
     if p.startswith("api_brain/personas/"):
         return p != "api_brain/personas/_example.json"
@@ -373,6 +379,19 @@ def apply_update() -> dict:
             skipped += 1
             continue
         target = ROOT / rel
+        if rel.startswith("api_brain/providers/") and target.exists():
+            # 预设 provider：更新模型/地址等字段，但保留用户在这个文件里填过的 api_key
+            try:
+                old_doc = json.loads(target.read_text(encoding="utf-8-sig"))
+                new_doc = json.loads(raw.decode("utf-8-sig"))
+            except Exception:
+                skipped += 1
+                continue
+            if isinstance(old_doc, dict) and isinstance(new_doc, dict):
+                old_key = old_doc.get("api_key")
+                if str(old_key or "").strip():
+                    new_doc["api_key"] = old_key
+                    raw = (json.dumps(new_doc, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
         if target.exists():
             if not target.is_file():
                 skipped += 1

@@ -2639,6 +2639,9 @@ class SimChatWebApp:
             }
             atomic_write_text(REQUEST_FILE,
                               json.dumps(req, ensure_ascii=False))
+            # 已发出（进入 brain 队列）就不能再撤回：把这几条消息的「撤回」按钮收起
+            for _sq in seqs:
+                self._push("App.clearRecall(%s);" % json.dumps(str(_sq)))
         except Exception as e:
             self._agg_msgs = msgs + self._agg_msgs  # 写失败退回缓冲
             self.sending = False

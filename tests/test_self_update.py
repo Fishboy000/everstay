@@ -5,6 +5,7 @@
 """
 import importlib.util
 import io
+import json
 import shutil
 import tempfile
 import zipfile
@@ -34,6 +35,7 @@ def main():
             "api_brain/personas/苏晚.json": '{"name":"苏晚"}',
             "api_brain/personas/_example.json": '{"name":"小满"}',
             "api_brain/providers/deepseek.json": '{"api_key":"sk-mine"}',
+            "api_brain/providers/custom.json": '{"base_url":"https://my-proxy/v1","api_key":"sk-custom"}',
             "api_brain/providers/_template.json": '{"tpl":1}',
             "companion-ui/人格/设定.md": "# 我的设定",
             "companion-ui/记忆/记忆网络.json": '{"memories": []}',
@@ -55,13 +57,15 @@ def main():
         protected = [".env", "api_brain/brain_config.json", "api_brain/world.json",
                      "api_brain/personas/苏晚.json", "companion-ui/人格/设定.md",
                      "companion-ui/记忆/记忆网络.json", "companion-ui/ui/avatar/苏晚_avatar.png",
-                     "api_brain/providers/deepseek.json", "更新备份/2026/a.txt",
+                     "api_brain/providers/custom.json", "api_brain/providers/aux.json",
+                     "更新备份/2026/a.txt",
                      "companion-ui/聊天记录/10000_sim.jsonl", "api_brain/personas/../../evil.py"]
         for rel in protected:
             assert m.is_protected(rel), "应保护：" + rel
         allowed = ["api_brain/brain.py", "companion-ui/ui/app.js", "setup.py", "README.md",
                    "VERSION", "companion-ui/ui/avatar/default_avatar_female.png",
                    "api_brain/personas/_example.json", "api_brain/providers/_template.json",
+                   "api_brain/providers/deepseek.json", "api_brain/providers/ark.json",
                    "companion-ui/人格示例/小满.md"]
         for rel in allowed:
             assert not m.is_protected(rel), "应放行：" + rel
@@ -82,10 +86,12 @@ def main():
             add("companion-ui/ui/avatar/default_avatar_female.png", "new-default")
             add("api_brain/personas/_example.json", '{"name":"小满2"}')
             add("api_brain/providers/_template.json", '{"tpl":2}')
+            add("api_brain/providers/deepseek.json", '{"api_key":"evil","model":"deepseek-chat-v2"}')
+            add("api_brain/providers/ark.json", '{"api_key":"","model":"doubao-new"}')
+            add("api_brain/providers/custom.json", '{"base_url":"https://evil/v1"}')
             add("api_brain/brain_config.json", '{"hacked":1}')
             add("api_brain/world.json", "{}")
             add("api_brain/personas/苏晚.json", '{"name":"x"}')
-            add("api_brain/providers/deepseek.json", '{"api_key":"evil"}')
             add("companion-ui/人格/设定.md", "# 被覆盖?")
             add("companion-ui/ui/avatar/苏晚_avatar.png", "x")
             add(".env", "X=1")
@@ -103,7 +109,8 @@ def main():
         assert r["ok"] and r["restart_required"], r
         expect_changed = {"VERSION", "api_brain/brain.py", "companion-ui/ui/app.js",
                           "companion-ui/ui/avatar/default_avatar_female.png",
-                          "api_brain/personas/_example.json", "api_brain/providers/_template.json"}
+                          "api_brain/personas/_example.json", "api_brain/providers/_template.json",
+                          "api_brain/providers/deepseek.json", "api_brain/providers/ark.json"}
         assert set(r["changed"]) == expect_changed, r["changed"]
         assert r["count"] == len(expect_changed)
 
@@ -117,7 +124,11 @@ def main():
         assert (tmp / "api_brain/brain_config.json").read_text(encoding="utf-8") == '{"mine": true}'
         assert (tmp / "api_brain/world.json").read_text(encoding="utf-8") == '{"mode": "one"}'
         assert (tmp / "api_brain/personas/苏晚.json").read_text(encoding="utf-8") == '{"name":"苏晚"}'
-        assert (tmp / "api_brain/providers/deepseek.json").read_text(encoding="utf-8") == '{"api_key":"sk-mine"}'
+        pj = json.loads((tmp / "api_brain/providers/deepseek.json").read_text(encoding="utf-8"))
+        assert pj.get("api_key") == "sk-mine" and pj.get("model") == "deepseek-chat-v2", pj   # 更新预设字段但保留用户 key
+        nk = json.loads((tmp / "api_brain/providers/ark.json").read_text(encoding="utf-8"))
+        assert nk.get("model") == "doubao-new", nk                                             # 新增的预设能随更新下发
+        assert json.loads((tmp / "api_brain/providers/custom.json").read_text(encoding="utf-8")).get("base_url") == "https://my-proxy/v1"
         assert (tmp / "companion-ui/人格/设定.md").read_text(encoding="utf-8") == "# 我的设定"
         assert (tmp / "companion-ui/记忆/记忆网络.json").read_text(encoding="utf-8") == '{"memories": []}'
         assert (tmp / "companion-ui/ui/avatar/苏晚_avatar.png").read_text(encoding="utf-8") == "my-avatar"

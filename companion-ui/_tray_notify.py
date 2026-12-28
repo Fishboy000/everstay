@@ -55,6 +55,9 @@ ICO_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "a
 user32.LoadImageW.argtypes = [wt.HINSTANCE, wt.LPCWSTR, wt.UINT,
                               ctypes.c_int, ctypes.c_int, wt.UINT]
 user32.LoadImageW.restype = wt.HANDLE
+# 64 位下 lparam 是 64 位指针量：不声明 argtypes 会被当 c_int 截断 → 回调里 OverflowError
+user32.DefWindowProcW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
+user32.DefWindowProcW.restype = ctypes.c_ssize_t
 
 
 class NOTIFYICONDATAW(ctypes.Structure):

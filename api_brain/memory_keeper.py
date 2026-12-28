@@ -566,6 +566,8 @@ class MemoryKeeper:
                     m = pat.findall(buf)
                     if m:
                         return m[-1].decode("ascii", "ignore")
+        except FileNotFoundError:
+            return None
         except Exception:
             log.warning("[_last_section_day] 静默异常（原 except: pass）", exc_info=True)
         return None
@@ -1503,7 +1505,17 @@ class MemoryKeeper:
                 trigger="auto_full" if mode == "full" else "auto",
                 mode=mode, log=lambda msg: log.info("%s", msg))
             if res.get("applied") is None and res.get("errors"):
-                raise RuntimeError("; ".join(str(x) for x in res.get("errors")[:3]))
+                _errs = [str(x) for x in res.get("errors")[:3]]
+                if any("主网没有节点" in x for x in _errs):
+                    # 新实例还没积累记忆节点：当作正常跳过，不记失败、不打 traceback
+                    done_ts = time.time()
+                    self._llm_last_ts = done_ts
+                    if mode == "full":
+                        self._llm_full_last_ts = done_ts
+                    self._llm_fail_at = 0.0
+                    log.info("[模型维护] 主网还没有节点，本次跳过（mode=%s）", mode)
+                    return True
+                raise RuntimeError("; ".join(_errs))
             done_ts = time.time()
             self._llm_last_ts = done_ts
             if mode == "full":

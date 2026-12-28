@@ -1558,7 +1558,9 @@ function boardPayload(board, mode){
 
 function applyGuideResult(board, r, isOpen){
   var st = state[board];
-  if (!isOpen){
+  /* 模型这次没生成成、预览原样退回：不升版本、不动写入状态，只把说明气泡推进对话（可再次回答/点默认重试） */
+  var noChange = !isOpen && !!r.fallback && r.preview === st.text && !(r.changed && r.changed.length);
+  if (!isOpen && !noChange){
     st.ver += 1;
     if (r.draft) st.draft = r.draft;
     /* 世界观预览里手改了「地理关系」时同步回选择态，后续角色设定才用得上新 geo */
@@ -1579,7 +1581,7 @@ function applyGuideResult(board, r, isOpen){
     if (board === 'lexicon') st.skipped = false;
   }
   st.msgs.push({ role: 'guide', say: r.say || '', ver: isOpen ? 0 : st.ver, note: r.note || '',
-                 changed: isOpen ? [] : st.changed, hasDiff: isOpen ? false : !!st.diff,
+                 changed: (isOpen || noChange) ? [] : st.changed, hasDiff: (isOpen || noChange) ? false : !!st.diff,
                  options: (r.options && r.options.length) ? r.options : [] });
 }
 

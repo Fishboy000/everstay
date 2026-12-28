@@ -198,7 +198,11 @@ def bootstrap_registry(recall_path, out_path=None):
     - 去重 keys[] → 每个唯一键一个 aspect；重复键聚合 linked_recall_ids（不合并语义）。
     - 显式手工补录 MANUAL_SEED（状态型 aspect，按设计 §3.3 人工精修补录）。
     - 不修改召回库文件；召回回链只写在本注册表侧。"""
-    recall = json.loads(Path(recall_path).read_text(encoding="utf-8"))
+    recall = {}
+    try:
+        recall = json.loads(Path(recall_path).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        recall = {}
     entries = recall.get("memories", [])
     aspects = {}
     order = []
@@ -273,6 +277,31 @@ def bootstrap_registry(recall_path, out_path=None):
 
 
 _registry_cache = {"data": None, "mtime": 0}
+_RECALL_FILE = ROOT / "companion-ui" / "记忆" / "记忆网络.json"
+
+
+def _merge_missing_seeds(reg, out_path=None):
+    """注册表里缺了 MANUAL_SEED 的槽（新实例首次生成 / 用户后改词表）→ 补齐并落盘。
+    否则锚点体检会把 ANCHOR_STATE_KEYS 里这些槽误报成「映射断裂」。"""
+    if not isinstance(reg, dict):
+        return reg
+    aspects = reg.get("aspects") if isinstance(reg.get("aspects"), list) else []
+    ids = {str(a.get("id") or "") for a in aspects if isinstance(a, dict)}
+    added = []
+    for seed in MANUAL_SEED:
+        sid = str(seed.get("id") or "")
+        if sid and sid not in ids:
+            aspects.append(dict(seed))
+            added.append(sid)
+    if added:
+        reg["aspects"] = aspects
+        reg["aspect_count"] = len(aspects)
+        if out_path is not None:
+            try:
+                _atomic_write_json(out_path, reg)
+            except Exception:
+                log.warning("[timeliness] 补充注册表种子失败", exc_info=True)
+    return reg
 
 
 def load_registry(path=None):
@@ -282,9 +311,18 @@ def load_registry(path=None):
         if _registry_cache["data"] is not None and _registry_cache["mtime"] == mt:
             return _registry_cache["data"]
         data = json.loads(path.read_text(encoding="utf-8"))
-        _registry_cache.update(data=data, mtime=mt)
+        data = _merge_missing_seeds(data, path if path == REGISTRY_PATH else None)
+        _registry_cache.update(data=data, mtime=path.stat().st_mtime)
         return data
     except Exception:
+        # 新实例还没有 aspect_registry.json（派生件不在仓库里）→ 按记忆网络 + 词表种子自动补建一次
+        if path == REGISTRY_PATH:
+            try:
+                data = bootstrap_registry(_RECALL_FILE, out_path=REGISTRY_PATH)
+                _registry_cache.update(data=data, mtime=REGISTRY_PATH.stat().st_mtime)
+                return data
+            except Exception:
+                log.warning("[timeliness] 自动初始化注册表失败（已忽略）", exc_info=True)
         return {"aspects": []}
 
 
@@ -928,7 +966,7 @@ def anchor_targets(ledger=None, registry=None):
     取 observed_at 最新的那条（同一实体不该有两个当前值）。
     """
     reg = registry if registry is not None else load_registry()
-    led = ledger if ledger is not None else load_ledger(LEDGER_PATH)
+    led = ledger if ledger is not None else (load_ledger(LEDGER_PATH) or {})   # 新实例还没有台账文件：按空台账处理
     latest = {}
     for row in (led.get("durable") or {}).values():
         if not isinstance(row, dict):
@@ -1103,7 +1141,7 @@ def audit_anchor(anchor_path=None, ledger=None, registry=None, now=None,
     返回 {"checked_at","file_missing","slots","issues","suspects","retired","state_keys_seen"}。
     """
     reg = registry if registry is not None else load_registry()
-    led = ledger if ledger is not None else load_ledger(LEDGER_PATH)
+    led = ledger if ledger is not None else (load_ledger(LEDGER_PATH) or {})   # 新实例还没有台账文件：按空台账处理
     path = _anchor_path(anchor_path)
     today = now or date.today()
     if isinstance(today, datetime):

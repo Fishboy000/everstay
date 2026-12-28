@@ -211,6 +211,14 @@ def _provider_docs():
         yield p, _load_json(p, {})
 
 
+def _key_is_set(j):
+    """这个 provider 是否已配好密钥：直接写在 json 里，或对应环境变量已定义（如 .env 里的 DEEPSEEK_API_KEY）。"""
+    if str(j.get("api_key") or "").strip():
+        return True
+    env = str(j.get("api_key_env") or "").strip()
+    return bool(env and str(os.environ.get(env) or "").strip())
+
+
 def _providers_view(cfg=None):
     out = []
     for p, j in _provider_docs():
@@ -222,7 +230,7 @@ def _providers_view(cfg=None):
             "temperature": j.get("temperature", 0.9),
             "max_tokens": j.get("max_tokens", 600),
             "api_key_env": str(j.get("api_key_env") or ""),
-            "api_key_set": bool(str(j.get("api_key") or "").strip()),
+            "api_key_set": _key_is_set(j),
             "has_file": p.exists(),
         })
     return out
@@ -279,7 +287,7 @@ def _aux_view(cfg):
         "temperature": doc.get("temperature"),
         "max_tokens": doc.get("max_tokens"),
         "api_key_env": str(doc.get("api_key_env") or ""),
-        "api_key_set": bool(str(doc.get("api_key") or "").strip()),
+        "api_key_set": _key_is_set(doc),
         "has_file": True,
     }
 

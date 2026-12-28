@@ -167,7 +167,9 @@ function recallMsg(seq, btn){
       }
       toast('已撤回，可重新编辑');
     }else{
-      toast((r && r.err) || '无法撤回');
+      const msg = (r && r.err) || '无法撤回';
+      toast(msg);
+      if(r && r.err && msg.indexOf('已发送') >= 0){ try{ btn.remove(); }catch(_){} }   // 已发出的旧消息：收回失效按钮
     }
   }).catch(_bridgeFail);
 }
@@ -532,6 +534,7 @@ function renderItems(items){
 window.App = {
   appendMsg(who, tokens, ts, replyTo, text, seq, name, images){ appendItem({t:'msg', who, tokens, ts, reply_to: replyTo||null, text, seq: seq||null, name: name||null, images: images||null}); },  appendSep(label){ appendItem({t:'sep', label}); },
   appendSys(text, err, action){ appendItem({t:'sys', text, err:!!err, action:action||null}); },
+  clearRecall(seq){ document.querySelectorAll('#feed .recall').forEach(b => { if(String(b.dataset.seq) === String(seq)) b.remove(); }); },
   setStatus(kind, text){
     const k = ['ok','warn','err','busy','agg','off'].includes(kind) ? kind : 'busy';
     pill.className = 'pill st-' + k;
