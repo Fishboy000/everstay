@@ -78,7 +78,7 @@
 
   <div class="draftbar">
     <b>README 演示稿（预览）</b>
-    <span>真实截图（1280 宽）· 演示角色为虚构的「苏晚」· 虚线框为待补图片占位</span>
+    <span>真实截图 · 演示角色为虚构的「苏晚」· 与仓库 README 的「界面预览」一致</span>
     <span><code>docs/screenshots/</code></span>
   </div>
 
@@ -152,41 +152,37 @@
 
     <hr class="rule">
 
-    <h2><span class="num">06</span>记得你们之间的事</h2>
-    <p class="body">聊天不只是聊天：事件自动沉淀进记忆网络，按需召回；还有一个能看得见的开发者管理台，记忆条目、网络图、生活词表、人格规则都能翻：</p>
-    <div class="ph">
-      <span class="tag">占位 · 待补截图</span>
-      <div class="t">管理台 · 记忆网络 / 记忆检索（有数据版）</div>
-      <div class="d">计划画面：开发者管理台打开「记忆网络」页签，能看到记忆条目、分类与会话记录；截图待补，文案暂定如上。</div>
-    </div>
+    <h2><span class="num">06</span>角色就是数据文件，看得见也改得动</h2>
+    <p class="body">聊天之外还有一个开发者管理台：人格小节、规则、世界观、时间线、生活词表都是可编辑的 Markdown / JSON 文件，在台上直接翻看和修改，保存前自动备份；记忆网络、状态帧也在后台按配置运行。</p>
+    <figure>
+      <img src="screenshots/admin-persona.png" alt="开发者管理台·人格与规则页：角色基本信息（昵称、代词、一句话人设）和设定.md 正文编辑区">
+      <figcaption><b>开发者管理台 · 人格与规则：</b>昵称、一句话人设、规则里指你的代词在表单里改；下面是当前角色的「设定.md」正文，直接编辑保存，改完自动备份。</figcaption>
+    </figure>
 
     <hr class="rule">
 
     <h2><span class="num">07</span>聊几句，把 TA 聊出来</h2>
-    <p class="body">第一次运行有初始化向导：7 个板块，世界观、角色设定、生活词表都是「你一句我一句」聊出来的；左边常驻设定预览，可以随手改，右边每轮只做定点小改写，改动处用红删绿增的修改对照标出来。</p>
-    <div class="ph">
-      <span class="tag">占位 · 待补截图</span>
-      <div class="t">初始化向导 · 角色设定：左边设定预览 + 右边引导助手问答</div>
-      <div class="d">计划画面：左侧「设定预览」已写出几节，右侧蓝色气泡的引导助手问「先聊聊你心里的 TA：TA 是个什么样的人？做什么工作、平时怎么过日子？」，下方带快捷选项。</div>
-    </div>
-    <div class="ph">
-      <span class="tag">占位 · 待补截图</span>
-      <div class="t">初始化向导 · 修改对照（git 风格红删绿增）</div>
-      <div class="d">计划画面：整篇按行展示，红底 − 删去、绿底 + 新增，改动到的字符加深高亮。</div>
-    </div>
+    <p class="body">第一次运行有初始化向导：7 个板块。世界观、角色设定、生活词表都是「你一句我一句」聊出来的；左边常驻设定预览，可以随手改；每轮写入后自动切成 git 风格的「修改对照」，红删绿增标出改动位置，右侧每题都带快捷选项和「默认」。</p>
+    <figure>
+      <img src="screenshots/setup-persona-guide.png" alt="初始化向导·角色设定：左侧设定预览处于修改对照视图（整屏绿色新增行），右侧引导助手一问一答，下方有快捷选项">
+      <figcaption><b>角色设定 · 边聊边写：</b>答了一句「女生，比我小一点，温柔细心慢热型」，右侧引导助手接着问「她平时做什么、住在哪儿？」，左侧预览已经用一行行绿色 + 把补全的「基础信息 / 性格 / 小毛病和软肋 / 情绪」写出来了——名字、样子、住处都是它顺手补的，不合适随时改。</figcaption>
+    </figure>
+    <figure>
+      <img src="screenshots/setup-provider.png" alt="初始化向导·模型服务：服务商卡片列表，DeepSeek 已选中，标注环境变量 DEEPSEEK_API_KEY">
+      <figcaption><b>模型服务：</b>选一个服务商、填上密钥（或走环境变量）即可；本地 LM Studio / Ollama 免密钥。</figcaption>
+    </figure>
 
     <hr class="rule">
 
     <h2><span class="num">08</span>出门也能接着聊</h2>
-    <p class="body">同一份大脑、同一份记忆，手机连进来接着聊（局域网扫码，聊天记录两端同步）：</p>
-    <div class="ph">
-      <span class="tag">占位 · 待补截图</span>
-      <div class="t">手机端聊天页（竖屏 390 宽）</div>
-      <div class="d">计划画面：手机浏览器里打开手机端 UI，与桌面同一段对话的移动端布局。</div>
-    </div>
+    <p class="body">同一份大脑、同一份记忆，手机连同一 WiFi 扫码打开手机端，聊天记录两端同步：</p>
+    <figure style="max-width:300px; margin-left:auto; margin-right:auto">
+      <img src="screenshots/phone-chat.png" alt="手机端聊天页（竖屏）：同一段线上对话自动排成手机布局，每条回复都带头像和名字">
+      <figcaption style="text-align:center">手机端 · 同一段对话的竖屏布局</figcaption>
+    </figure>
 
     <div class="foot">
-      <b>说明：</b>本页是 README 的配图与配文预览稿；截图来自独立 demo 实例的真实运行画面（真实模型对话），演示角色「苏晚」为虚构角色，仓库不包含任何真实角色数据。虚线框为后续补图占位，文案已先行定稿。
+      <b>说明：</b>本页是 README 的配图与配文预览稿，全部为真实截图（来自独立 demo 实例的真实运行画面与真实模型对话）；演示角色「苏晚」为虚构角色，仓库不包含任何真实角色数据。
     </div>
 
   </div>
