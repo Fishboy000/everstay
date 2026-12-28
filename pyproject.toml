@@ -2,7 +2,7 @@
 
 [project]
 name = "everstay"
-version = "0.1.0"
+version = "0.1.1"
 description = "Everstay · 一个会自己过日子的 AI 陪伴引擎（核心：引擎 + pywebview 桌面端 + 手机端 + 示例角色 + 天气）"
 readme = "README.md"
 requires-python = ">=3.11"

@@ -1,0 +1,12 @@
+{
+  "name": "custom",
+  "label": "自定义（任意 OpenAI 兼容接口）",
+  "type": "openai_compatible",
+  "base_url": "",
+  "api_key": "",
+  "api_key_env": "",
+  "model": "",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "在下方填 Base URL 和模型名；兼容 /chat/completions 的服务都能接（中转站、自建网关等）。"
+}

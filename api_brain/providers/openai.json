@@ -1,0 +1,12 @@
+{
+  "name": "openai",
+  "label": "OpenAI 官方（需海外网络）",
+  "type": "openai_compatible",
+  "base_url": "https://api.openai.com/v1",
+  "api_key": "",
+  "api_key_env": "OPENAI_API_KEY",
+  "model": "gpt-5.4-mini",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "platform.openai.com 创建 API Key；模型名按账号可用改为 gpt-5.4-mini / gpt-6.2-sol 等。"
+}

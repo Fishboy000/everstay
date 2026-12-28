@@ -26,8 +26,17 @@ api_brain/.board_response.json
 # provider 配置：可随库带无 key 模板；用户填了 key 的本地文件不入库
 api_brain/providers/*.json
 !api_brain/providers/_template.json
+!api_brain/providers/ark.json
+!api_brain/providers/custom.json
+!api_brain/providers/dashscope.json
 !api_brain/providers/deepseek.json
+!api_brain/providers/kimi.json
 !api_brain/providers/lmstudio.json
+!api_brain/providers/ollama.json
+!api_brain/providers/openai.json
+!api_brain/providers/openrouter.json
+!api_brain/providers/siliconflow.json
+!api_brain/providers/zhipu.json
 
 # ---- 角色数据（换角色 = 换一组本地数据，不入库）----
 api_brain/personas/*

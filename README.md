@@ -72,7 +72,12 @@
 
 ## 快速上手
 
-1. **准备 Python 环境**：仓库自带 `.venv/`（Python 3.11+，含依赖）；如需重建，用任意 Python 3.11+ 建 venv 后 `pip install -r requirements.txt`。
+1. **准备 Python 环境**：仓库**不带** `.venv/`（依赖不入库）。用 Python 3.11+ 在项目根目录建虚拟环境并安装依赖（`初始化.bat` / `启动.bat` 固定调用 `.venv\Scripts\python.exe`，这一步不能省）：
+   ```powershell
+   python -m venv .venv
+   .venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+   核心依赖：`pywebview`（桌面窗）、`cnlunar`（农历注记）、`Pillow`（发图 / 看图）。
 2. **运行初始化向导**：
    - Windows：双击 `初始化.bat`（图形界面，`setup_gui.pyw` + `setup.html`）；
    - 或命令行：`.venv\Scripts\python.exe setup.py`。
@@ -105,8 +110,8 @@
    也可手动配置（等价操作，适合脚本化）：
    - 复制 `api_brain/brain_config.example.json` → `api_brain/brain_config.json`，填 provider、persona、路径（`{ROOT}` 占位）。
    - 复制 `api_brain/personas/_example.json` → `api_brain/personas/<你的角色>.json`，写身份设定。
-   - 编辑 `api_brain/world.json`：`mode` 填 `two`（两个世界+门）或 `one`（同一个世界，只剩 sim_face/sim_phone）并填称呼；复制 `api_brain/instance_lexicon.example.json` → `api_brain/instance_lexicon.json`，填角色专属词表。
-   - 编辑 `api_brain/time_anchors.json` 填角色生日 / 入学年份 / 重要的关系日子（可留空）。
+   - 编辑 `api_brain/world.json`：`mode` 填 `two`（两个世界+门）或 `one`（同一个世界，只剩 sim_face/sim_phone）并填称呼（该文件由初始化 ③ 生成；未初始化时默认 `two`，可先生成再改）；复制 `api_brain/instance_lexicon.example.json` → `api_brain/instance_lexicon.json`，填角色专属词表。
+   - 编辑 `api_brain/time_anchors.json` 填角色生日 / 入学年份 / 重要的关系日子（初始化 ⑤ 会生成该文件，字段都可留空）。
 3. **启动**：
    ```bash
    # 一键启动（brain + 桌面聊天窗）；首次未初始化会先弹初始化向导

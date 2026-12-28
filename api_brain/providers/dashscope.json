@@ -1,0 +1,12 @@
+{
+  "name": "dashscope",
+  "label": "阿里云百炼 · 通义千问（OpenAI 兼容）",
+  "type": "openai_compatible",
+  "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+  "api_key": "",
+  "api_key_env": "DASHSCOPE_API_KEY",
+  "model": "qwen-plus",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "控制台 bailian.console.aliyun.com 创建 API Key；模型可改 qwen-plus / qwen-max / qwen-turbo 等。"
+}

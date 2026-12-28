@@ -1,0 +1,12 @@
+{
+  "name": "zhipu",
+  "label": "智谱 AI · GLM（OpenAI 兼容）",
+  "type": "openai_compatible",
+  "base_url": "https://open.bigmodel.cn/api/paas/v4",
+  "api_key": "",
+  "api_key_env": "ZAI_API_KEY",
+  "model": "glm-4.6",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "open.bigmodel.cn 创建 API Key；模型可改 glm-4.6 / glm-5.3-flash 等；若接口拒收 thinking 字段可删掉 provider 里的 thinking 配置。"
+}

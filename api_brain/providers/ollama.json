@@ -1,0 +1,12 @@
+{
+  "name": "ollama",
+  "label": "本地 Ollama（免费，需先启动 ollama serve）",
+  "type": "openai_compatible",
+  "base_url": "http://127.0.0.1:11434/v1",
+  "api_key": "ollama",
+  "api_key_env": "",
+  "model": "",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "model 留空时自动用 /v1/models 里第一个模型，也可填本地已有模型名（如 qwen3:8b）；本地小模型上下文可能不够。"
+}

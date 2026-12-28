@@ -1,0 +1,12 @@
+{
+  "name": "kimi",
+  "label": "Kimi / Moonshot 开放平台",
+  "type": "openai_compatible",
+  "base_url": "https://api.moonshot.cn/v1",
+  "api_key": "",
+  "api_key_env": "MOONSHOT_API_KEY",
+  "model": "kimi-k2.6",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "platform.moonshot.cn 创建 API Key；也可换 kimi-k3 / kimi-k2.7-code 等。"
+}

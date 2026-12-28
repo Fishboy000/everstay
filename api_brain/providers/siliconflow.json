@@ -1,0 +1,12 @@
+{
+  "name": "siliconflow",
+  "label": "硅基流动 SiliconFlow（国内聚合平台）",
+  "type": "openai_compatible",
+  "base_url": "https://api.siliconflow.cn/v1",
+  "api_key": "",
+  "api_key_env": "SILICONFLOW_API_KEY",
+  "model": "deepseek-ai/DeepSeek-V4.1-Flash-1214",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "cloud.siliconflow.cn 创建 API Key；模型名可在文件里换成模型广场里的任意 ID（需带厂商前缀）。"
+}

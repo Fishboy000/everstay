@@ -1,0 +1,12 @@
+{
+  "name": "ark",
+  "label": "火山方舟 · 豆包大模型",
+  "type": "openai_compatible",
+  "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+  "api_key": "",
+  "api_key_env": "ARK_API_KEY",
+  "model": "doubao-seed-2-2-turbo-261215",
+  "temperature": 0.9,
+  "max_tokens": 800,
+  "notes": "console.volcengine.com/ark 创建 API Key；模型填方舟控制台里开通的 Model ID / 接入点 ID。"
+}

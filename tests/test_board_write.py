@@ -47,6 +47,17 @@ def main():
         world_path = tmp / "api_brain" / "world.json"
         ta_path = tmp / "api_brain" / "time_anchors.json"
         lex_path = tmp / "api_brain" / "instance_lexicon.json"
+        # 全新克隆里 world.json / time_anchors.json 还没生成（它们属于用户数据，不入库）；补一份未初始化的基准
+        if not world_path.exists():
+            world_path.write_text(json.dumps({
+                "mode": "two",
+                "worlds": {"near": "这边", "far": "那边", "gate": "门"},
+                "carriers": {}, "overrides": {}}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        if not ta_path.exists():
+            ta_path.write_text(json.dumps({
+                "我": {"birth": None, "enroll_year": None},
+                "他": {"birth": None, "enroll_year": None},
+                "在一起": None}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         world_before = world_path.read_text(encoding="utf-8")
         ta_before = ta_path.read_text(encoding="utf-8")
 

@@ -1661,7 +1661,10 @@ def _query_components():
         if _bridge_slow_n >= _SLOW_EVERY:
             _bridge_slow_n = 0
             text = _enum_cmdline()
-            bridge_on = any(h in text for h in _lane_bridge_cmdline(_read_lane_state()))
+            # 只认「本副本」目录下的桥进程：同机并存的正式版/影子版 bridge 不能把本窗口误判成已挂 QQ
+            _root_n = str(Path(__file__).resolve().parent.parent).replace("\\", "/").lower()
+            _lines = [ln for ln in text.splitlines() if _root_n in ln.replace("\\", "/").lower()]
+            bridge_on = any(h in ln for ln in _lines for h in _lane_bridge_cmdline(_read_lane_state()))
     return (brain_ok, bridge_on)
 
 def _query_components_now():
@@ -2240,6 +2243,11 @@ class SimChatWebApp:
             tokens = [("text", "[图片]")]
         if not plain and not imgs:
             return None              # 纯图片 CQ（sim 无通道）整条不显示
+        # 首条消息到来时，撤掉新会话的空态占位「（暂无历史记录 — 发条消息开始吧）」
+        if push and who != "ai" and self._msgs and self._msgs[0].get("t") == "sys" \
+                and "暂无历史记录" in str(self._msgs[0].get("text") or ""):
+            self._msgs.pop(0)
+            self._push("(()=>{const s=document.querySelector('#feed > .sys'); if(s&&s.textContent.indexOf('暂无历史记录')>=0)s.remove();})();")
         if self._need_sep(dt):
             self._append_sep(self._sep_label(dt), push=push)
         item = {"t": "msg", "who": who, "text": plain, "dt": dt,
@@ -3084,6 +3092,7 @@ class Api:
                 "too_large": "图片太大（超过 25MB）",
                 "unsupported_type": "只支持 jpg / png / webp / gif 图片",
                 "invalid_image": "这张图片打不开，换一张试试",
+                "missing_pillow": "缺少图像组件 Pillow：请执行 pip install pillow 后重试",
                 "bad_data_url": "图片数据不对",
                 "bad_base64": "图片数据不对",
                 "empty": "图片是空的",

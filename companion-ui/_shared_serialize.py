@@ -447,6 +447,9 @@ def save_data_url_image(data_url, media_dir, root, now=None, max_bytes=IMAGE_MAX
         return {"error": "too_large"}
     try:
         from PIL import Image
+    except Exception:
+        return {"error": "missing_pillow"}
+    try:
         import io
         im = Image.open(io.BytesIO(raw))
         im.load()

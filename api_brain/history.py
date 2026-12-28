@@ -356,7 +356,8 @@ def normalize_incoming_text(text, recs, history_path=None):
 
     out = _CQ_REPLY_SEG_RE.sub(_reply, text)
     out = _CQ_FACE_SEG_RE.sub(_norm_face_seg, out)
-    out = _CQ_ANY_SEG_RE.sub("", out)
+    # 只剥其它 CQ 段，保留上一步规范化出来的 [CQ:face,id=n]（否则纯表情消息会被剥成空串）
+    out = re.sub(r"\[CQ:(?!face,)[^\[\]]*?\]", "", out)
     out = re.sub(r"\s+", " ", out).strip(" ，,、")
     return out.strip()
 
