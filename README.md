@@ -78,7 +78,15 @@
    .venv\Scripts\python.exe -m pip install -r requirements.txt
    ```
    核心依赖：`pywebview`（桌面窗）、`cnlunar`（农历注记）、`Pillow`（发图 / 看图）。
-2. **运行初始化向导**：
+2. **创建桌面快捷方式（推荐，之后全程无 cmd 窗口）**：
+   ```powershell
+   .venv\Scripts\pythonw.exe 创建桌面快捷方式.pyw
+   ```
+   桌面会出现带应用图标的「Everstay」快捷方式。以后双击它即可：
+   - **首次打开**（还没有 `api_brain\brain_config.json`）：先弹出图形化初始化向导，按 7 个板块完成后**自动继续启动聊天窗口**；中途取消则安静退出，下次再点会重新进初始化；
+   - **已初始化**：直接打开聊天窗口；窗口已在运行时只把它唤到前台；
+   - 整个启动由 `Everstay.pyw` 通过 `pythonw` 无窗口运行，没有命令行黑框；环境变量与 `启动.bat` 的 oss 实例一致。仓库移动位置后重新运行一次上面的命令即可更新快捷方式。
+3. **运行初始化向导**（用桌面快捷方式首次打开会自动进入；也可单独运行）：
    - Windows：双击 `初始化.bat`（图形界面，`setup_gui.pyw` + `setup.html`）；
    - 或命令行：`.venv\Scripts\python.exe setup.py`。
    向导分 7 个板块引导你完成（图形版左侧有板块导航，随时可回改）。
@@ -112,13 +120,15 @@
    - 复制 `api_brain/personas/_example.json` → `api_brain/personas/<你的角色>.json`，写身份设定。
    - 编辑 `api_brain/world.json`：`mode` 填 `two`（两个世界+门）或 `one`（同一个世界，只剩 sim_face/sim_phone）并填称呼（该文件由初始化 ③ 生成；未初始化时默认 `two`，可先生成再改）；复制 `api_brain/instance_lexicon.example.json` → `api_brain/instance_lexicon.json`，填角色专属词表。
    - 编辑 `api_brain/time_anchors.json` 填角色生日 / 入学年份 / 重要的关系日子（初始化 ⑤ 会生成该文件，字段都可留空）。
-3. **启动**：
+4. **启动**（下列命令在项目根目录执行，`初始化.bat`/`启动.bat`/`停止.bat` 是传统入口，运行时会有短暂 cmd 窗口；日常推荐直接双击桌面的「Everstay」快捷方式）：
    ```bash
-   # 一键启动（brain + 桌面聊天窗）；首次未初始化会先弹初始化向导
+   # 桌面快捷方式入口（无 cmd 窗口；等价于 启动.bat + 首次自动先初始化）
+   .venv\Scripts\pythonw.exe 创建桌面快捷方式.pyw   # 只需执行一次，创建桌面快捷方式
+   # 旧版一键启动（brain + 桌面聊天窗；首次未初始化会先弹初始化向导）
    启动.bat
    # 停止全部本实例进程
    停止.bat
-   # 开发者管理台（http://127.0.0.1:18977）
+   # 开发者管理台（http://127.0.0.1:28777）
    api_brain\记忆可视化.bat
    ```
 
