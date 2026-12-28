@@ -1,7 +1,9 @@
 # -*- coding: utf-8 -*-
-"""角色开发者管理台（本地小服务 + 单页前端，零第三方依赖）
+"""角色开发者管理平台（本地小服务 + 单页前端，零第三方依赖）
 双击 记忆可视化.bat 启动，浏览器打开 http://localhost:18977
-2026-12-08：从「记忆网络可视化」升级为「开发者管理台」，新增 🧪 对话实测（网页逐句交互）。
+2026-12-08：新增 🧪 对话实测（网页逐句交互）。
+2026-12-28：重构为「开发者管理平台」——顶级导航：记忆网络（二级页签）/ 模型服务 / 我的信息 /
+             世界观 / 时间线 / 生活词表 / 人格与规则 / 玩法与插件（配置接口见 admin_config_api.py）。
 
 主库 记忆网络.json 仅在「条目精修」页保存时写入（备份 + 原子写）。
 对话实测走 probe_realflow 的沙箱：生产聊天流水/记忆/状态只读，测试记录单独落工程文档。
@@ -38,6 +40,7 @@ from xlib.paths import PERSONA_DIR, MEM_DIR, NET_FILE, DISCARD_FILE  # noqa: E40
 import memory_trace as mtrace  # noqa: E402
 import memory_habits as mh  # noqa: E402
 import memory_maint_records as mmr  # noqa: E402
+import admin_config_api as admin_cfg  # noqa: E402   # 开发者管理平台 · 配置管理接口
 import logging
 log = logging.getLogger("memory_viz_server")
 
@@ -127,6 +130,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         p = urlparse(self.path).path
+        if p.startswith("/api/admin/"):
+            try:
+                qs = parse_qs(urlparse(self.path).query)
+                r = admin_cfg.handle_get(p, qs)
+                if r is not None:
+                    self._send(200, json.dumps(r, ensure_ascii=False), "application/json")
+                    return
+            except Exception as e:
+                self._send(500, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False), "application/json")
+                return
         if p == "/" or p == "/index.html":
             self._send(200, HTML)
         elif p == "/api/entries":
@@ -202,6 +215,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         p = urlparse(self.path).path
+        if p.startswith("/api/admin/"):
+            try:
+                body = self._read_body()
+                r = admin_cfg.handle_post(p, body)
+                if r is not None:
+                    self._send(200, json.dumps(r, ensure_ascii=False), "application/json")
+                    return
+                self._send(404, json.dumps({"ok": False, "error": "未知的管理接口"}, ensure_ascii=False), "application/json")
+                return
+            except Exception as e:
+                self._send(500, json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False), "application/json")
+                return
         if p == "/api/recall":
             body = self._read_body()
             text = str(body.get("text", ""))

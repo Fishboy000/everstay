@@ -1163,9 +1163,9 @@ DEFAULT_PLUGINS = {
     #    漏登记还会让 set_plugin_enabled() 把该插件判为「未知插件」而点不动。
     "order": ["memory", "qq", "warp", "phone", "background"],
     "items": {
-        "memory": {"enabled": True, "label": "记忆网络", "icon": "memory", "entry": None,
-                   "desc": "管理角色的记忆网络，可查看和精修",
-                   "off_hint": "关掉后角色记不住新发生的事"},
+        "memory": {"enabled": True, "label": "开发者管理", "icon": "memory", "entry": None,
+                   "desc": "打开开发者管理平台：记忆网络、模型、世界观、时间线、词表、人格规则与插件配置",
+                   "off_hint": "关掉后内存网络等配置暂时不能在平台里看（记忆后台仍会按配置运行）"},
         "qq":     {"enabled": True, "label": "QQ 链路", "icon": "qq", "entry": None,
                    "desc": "让角色在 QQ 上跟你聊天",
                    "off_hint": "关掉后 QQ 上就联系不到角色了"},

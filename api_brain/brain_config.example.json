@@ -197,11 +197,11 @@
     "items": {
       "memory": {
         "enabled": true,
-        "label": "记忆网络",
+        "label": "开发者管理",
         "icon": "memory",
         "entry": "plugins/memory/memory.js",
-        "desc": "管理角色的记忆网络，可查看和精修",
-        "off_hint": "关掉后就不能查看和精修角色的记忆了"
+        "desc": "打开开发者管理平台：记忆网络、模型、世界观、时间线、词表、人格规则与插件配置",
+        "off_hint": "关掉后开发者管理入口不显示（记忆后台仍会按配置运行）"
       },
       "qq": {
         "enabled": true,

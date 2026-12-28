@@ -314,6 +314,7 @@ function bindMem(){
   document.getElementById('mpgo').addEventListener('click', doMemRecall);
   mpinp.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); doMemRecall(); } });
   const mpopenEl = document.getElementById('mpopen');
+  if(mpopenEl){
   mpOpenLabel = mpopenEl.textContent;                       // 记住原始文案（恢复用）
   mpopenEl.addEventListener('click', () => {
     if(mpopenEl.disabled) return;                           // 防连点：中间态期间不再触发
@@ -331,6 +332,7 @@ function bindMem(){
     try { Bridge.mem_open_viz().then(restore, restore); }   // 异常也恢复，别让按钮永久禁用
     catch(e){ restore(); }
   });
+  }
   if(mpbrowse) mpbrowse.addEventListener('click', () => { if(memCard) closeMemCard(); });
   document.querySelectorAll('#mempool .mptab').forEach(bt => {
     bt.addEventListener('click', () => {
@@ -353,16 +355,28 @@ function bindMem(){
   window.addEventListener('keydown', escHandler, true);
 }
 
+/* 2026-12-28：入口改为「开发者管理」——人物卡按钮直接打开开发者管理平台（记忆网络只是平台里的一个板块） */
+let devOpening = false;
+function openDevAdmin(){
+  if(devOpening) return;
+  devOpening = true;
+  try{ if(typeof toast === 'function') toast('正在打开开发者管理平台…'); }catch(_){}
+  const done = () => { setTimeout(() => { devOpening = false; }, 800); };
+  try{
+    const p = Bridge.mem_open_viz();
+    if(p && p.then) p.then(done, done); else done();
+  }catch(e){ devOpening = false; }
+}
 registerPlugin({
-  id: 'memory', label: '记忆网络', title: '记忆面板', btnId: 'hcmem',
-  svg: '<svg viewBox="0 0 24 24"><path d="M12 3a4 4 0 0 0-4 4c0 1.6-.8 2.5-2 3.2C4.6 11 4 12.4 4 14a4 4 0 0 0 4 4c.5 0 1-.6 1-1.4V9.5A2.5 2.5 0 0 1 11.5 7H12a4 4 0 0 0 4-4z"/><path d="M12 3a4 4 0 0 1 4 4c0 1.6.8 2.5 2 3.2 1.4.8 2 2.2 2 3.8a4 4 0 0 1-4 4c-.5 0-1-.6-1-1.4V9.5A2.5 2.5 0 0 0 12.5 7H12a4 4 0 0 1-4-4z"/></svg>',
+  id: 'memory', label: '开发者管理', title: '开发者管理平台', btnId: 'hcmem',
+  svg: '<svg viewBox="0 0 24 24"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm9.4 4a7.4 7.4 0 0 0-.1-1.1l2-1.5-2-3.4-2.3 1a7.5 7.5 0 0 0-1.9-1.1L16.7 3h-4l-.4 2.4a7.5 7.5 0 0 0-1.9 1.1l-2.3-1-2 3.4 2 1.5a7.4 7.4 0 0 0 0 2.2l-2 1.5 2 3.4 2.3-1a7.5 7.5 0 0 0 1.9 1.1L12.7 21h4l.4-2.4a7.5 7.5 0 0 0 1.9-1.1l2.3 1 2-3.4-2-1.5c.07-.36.1-.73.1-1.1z"/></svg>',
   async install(){
     if(document.getElementById('mempool')) return;      // 幂等：已在就返回
     injectCss();
     await injectDom();                                  // 注入失败 ⇒ 抛错 ⇒ 装载器降级，不渲染入口
     renderHeroBtn('memory', this);
-    const hcb = document.getElementById('hcmem');       // 人物卡按钮点击：主程序不分发，由插件自绑
-    if(hcb) hcb.addEventListener('click', () => { closeHero(); openMem(); });
+    const hcb = document.getElementById('hcmem');       // 人物卡按钮：直接打开开发者管理平台
+    if(hcb) hcb.addEventListener('click', () => { closeHero(); openDevAdmin(); });
     bindMem();
   },
   unmount(){

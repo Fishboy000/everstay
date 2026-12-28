@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
-<title>记忆 · 开发者管理台</title>
+<title>Everstay · 开发者管理平台</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:#1a1b1e;color:#e4e6eb;font-family:"Microsoft YaHei UI",sans-serif;font-size:14px}
@@ -183,11 +183,48 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
 .habit-rec .ha{min-width:86px;color:#93c5fd}
 .habit-rec .ht2{color:#cbd5e1}
 .habit-group{color:#9ca3af;font-size:12px;margin:10px 0 4px}
+/* ---- 开发者管理平台（2026-12-28 重构：顶级导航 + 记忆二级页签 + 配置管理页） ---- */
+.topnav{display:flex;gap:4px;padding:0 20px;background:#17181b;border-bottom:1px solid #333;flex-wrap:wrap}
+.topnav .tn{padding:11px 16px;cursor:pointer;color:#9ca3af;border-bottom:2px solid transparent;font-size:13px;user-select:none;white-space:nowrap}
+.topnav .tn.active{color:#fff;border-bottom-color:#4ade80;background:#1f2024}
+.topnav .tn:hover{color:#fff}
+.group{display:none}
+.group.active{display:block}
+#memTabs{margin-left:0}
+.cfg-card{background:#232428;border:1px solid #333;border-radius:8px;padding:16px;margin-bottom:14px;max-width:1040px}
+.cfg-card h3{color:#fff;font-size:14px;margin-bottom:10px}
+.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cfg-field{display:flex;flex-direction:column;gap:5px}
+.cfg-field label{font-size:12px;color:#9ca3af}
+.cfg-field input[type=text],.cfg-field input[type=password],.cfg-field input[type=number],.cfg-field select,.cfg-field textarea{
+  background:#1a1b1e;border:1px solid #444;color:#fff;padding:8px 10px;border-radius:6px;font-family:inherit;font-size:13px;width:100%}
+.cfg-field input:focus,.cfg-field select:focus,.cfg-field textarea:focus{outline:none;border-color:#4ade80}
+.cfg-field input[readonly]{opacity:.65}
+.cfg-field textarea{resize:vertical;min-height:84px;line-height:1.6}
+.cfg-check{display:inline-flex;align-items:center;gap:6px;color:#cbd5e1;font-size:13px;cursor:pointer;margin:4px 14px 4px 0}
+.cfg-note{font-size:12px;color:#9ca3af;line-height:1.65;margin:6px 0 10px}
+.cfg-actions{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
+.cfg-msg{font-size:12px;color:#9ca3af}
+.cfg-msg.ok{color:#4ade80}
+.cfg-msg.err{color:#f87171}
+.cfg-plug-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2a2d33}
+.cfg-plug-row:last-child{border-bottom:none}
+@media(max-width:760px){.cfg-grid{grid-template-columns:1fr}}
 </style></head>
 <body>
-<header><h1>🛠️ 记忆 · 开发者管理台</h1>
+<header><h1>🛠️ Everstay · 开发者管理平台</h1>
 <span class="muted" id="stat"></span></header>
-<div class="tabs">
+<div class="topnav" id="topnav">
+  <div class="tn active" data-top="memory">🧠 记忆网络</div>
+  <div class="tn" data-top="provider">🔌 模型服务</div>
+  <div class="tn" data-top="user">👤 我的信息</div>
+  <div class="tn" data-top="world">🌍 世界观</div>
+  <div class="tn" data-top="time">📅 时间线</div>
+  <div class="tn" data-top="lexicon">📚 生活词表</div>
+  <div class="tn" data-top="persona">🧬 人格与规则</div>
+  <div class="tn" data-top="runtime">🧩 玩法与插件</div>
+</div>
+<div class="tabs" id="memTabs">
 <div class="tab active" data-tab="devtest">🧪 对话实测</div>
 <div class="tab" data-tab="recall">🔍 记忆检索</div>
 <div class="tab" data-tab="entries">📋 记忆条目</div>
@@ -197,6 +234,7 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
 <div class="tab" data-tab="anchor">🧷 锚点体检</div>
 <div class="tab" data-tab="check">🩺 网络体检</div>
 </div>
+<div id="group-memory" class="group active">
 
 <div class="page active" id="page-devtest">
 <div class="dev-grid">
@@ -305,6 +343,148 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
 <div id="anchor-out" class="muted">加载中…</div>
 </div>
 
+</div><!-- /group-memory -->
+
+<!-- ================= 配置管理页 ================= -->
+<div class="page" id="cpage-provider">
+  <div class="cfg-card">
+    <h3>🔌 模型服务</h3>
+    <div class="cfg-note">管理角色使用的模型服务（<code>api_brain/providers/*.json</code>）。API Key 只写不读：留空表示保持原 Key / 环境变量不变。保存后重启聊天窗口或 brain 生效。</div>
+    <div class="cfg-grid">
+      <div class="cfg-field"><label>编辑哪个服务</label><select id="pv-name" onchange="fillProviderFields()"></select></div>
+      <div class="cfg-field"><label>主服务 / 后台记忆维护辅助服务</label>
+        <div class="cfg-actions" style="margin-top:0">
+          <label class="cfg-check"><input type="checkbox" id="pv-active"> 设为主服务</label>
+          <select id="pv-aux" style="max-width:200px"><option value="">辅助：跟随主服务</option></select>
+        </div>
+        <span class="muted" id="pv-cur"></span>
+      </div>
+      <div class="cfg-field"><label>Base URL</label><input type="text" id="pv-base" placeholder="https://api.deepseek.com/v1"></div>
+      <div class="cfg-field"><label>模型名（model）</label><input type="text" id="pv-model" placeholder="deepseek-chat"></div>
+      <div class="cfg-field"><label>temperature（0~2）</label><input type="text" id="pv-temp" placeholder="0.9"></div>
+      <div class="cfg-field"><label>max_tokens</label><input type="text" id="pv-max" placeholder="600"></div>
+      <div class="cfg-field"><label>API Key（留空 = 不改）</label><input type="password" id="pv-key" placeholder="只写不读，保存后写入该服务本地文件" autocomplete="new-password"></div>
+      <div class="cfg-field"><label>环境变量名（只读）</label><input type="text" id="pv-env" readonly></div>
+    </div>
+    <div class="cfg-actions"><button onclick="saveProvider()">保存模型服务</button><span class="cfg-msg" id="pv-msg"></span></div>
+  </div>
+</div>
+
+<div class="page" id="cpage-user">
+  <div class="cfg-card">
+    <h3>👤 我的信息（TA 眼中的你）</h3>
+    <div class="cfg-note">写入 <code>brain_config.json → user</code>，并同步当前角色的 <code>persona.user</code>（规则占位 {user_place}/{user_background} 用）。</div>
+    <div class="cfg-grid">
+      <div class="cfg-field"><label>TA 怎么称呼你</label><input type="text" id="u-name"></div>
+      <div class="cfg-field"><label>性别</label><select id="u-gender"><option value="">未填</option><option value="男">男（他）</option><option value="女">女（她）</option></select></div>
+      <div class="cfg-field"><label>你所在的地方 / 城市</label><input type="text" id="u-place" placeholder="例如：成都（留空 = 虚拟地名）"></div>
+      <div class="cfg-field"><label>身份 / 背景（一句话）</label><input type="text" id="u-background"></div>
+      <div class="cfg-field" style="grid-column:1/-1"><label>一句话简介</label><input type="text" id="u-profile"></div>
+      <div class="cfg-field"><label>QQ 号（接 QQ 链路 / 主动消息用）</label><input type="text" id="u-qq"></div>
+    </div>
+    <div class="cfg-actions"><button onclick="saveUser()">保存我的信息</button><span class="cfg-msg" id="uv-msg"></span></div>
+  </div>
+</div>
+
+<div class="page" id="cpage-world">
+  <div class="cfg-card">
+    <h3>🌍 世界观（world.json）</h3>
+    <div class="cfg-note">同一个世界：两条线是「线上（手机聊天）/ 线下（见面互动）」；两个世界 + 一扇门：现实线 / 穿越线。保存后重启聊天窗口或 brain 生效。</div>
+    <div class="cfg-grid">
+      <div class="cfg-field"><label>世界形态</label><select id="w-mode" onchange="toggleWorldFields()"><option value="two">两个世界 + 一扇门</option><option value="one">同一个世界</option></select></div>
+      <div class="cfg-field" id="w-geo-wrap"><label>地理关系（同一个世界时）</label><select id="w-geo" onchange="applyGeoDefaults()"></select></div>
+      <div class="cfg-field"><label>TA 住的（同一个世界=地方/片区；两个世界=TA 的世界）</label><input type="text" id="w-near"></div>
+      <div class="cfg-field"><label>你住的（同一个世界=地方/片区；两个世界=你的世界）</label><input type="text" id="w-far"></div>
+      <div class="cfg-field" id="w-gate-wrap"><label>两边的门叫什么（仅两个世界）</label><input type="text" id="w-gate"></div>
+    </div>
+    <div class="cfg-actions"><button onclick="saveWorld()">保存世界观</button><span class="cfg-msg" id="wv-msg"></span></div>
+  </div>
+</div>
+
+<div class="page" id="cpage-time">
+  <div class="cfg-card">
+    <h3>📅 时间线（time_anchors.json）</h3>
+    <div class="cfg-note">留空 = 不注入对应变量。日期格式 YYYY-MM-DD，年份 4 位数字（学生才填入学年份）。保存后 brain 自动重读。</div>
+    <div class="cfg-grid">
+      <div class="cfg-field"><label>TA 的生日</label><input type="text" id="t-pb" placeholder="YYYY-MM-DD"></div>
+      <div class="cfg-field"><label>TA 的入学年份</label><input type="text" id="t-pe" placeholder="例如 2024"></div>
+      <div class="cfg-field"><label>你的生日</label><input type="text" id="t-ub" placeholder="YYYY-MM-DD"></div>
+      <div class="cfg-field"><label>你的入学年份</label><input type="text" id="t-ue" placeholder="例如 2024"></div>
+      <div class="cfg-field"><label>在一起日期</label><input type="text" id="t-together" placeholder="YYYY-MM-DD"></div>
+    </div>
+    <div class="cfg-actions"><button onclick="saveTime()">保存时间线</button><span class="cfg-msg" id="tv-msg"></span></div>
+  </div>
+</div>
+
+<div class="page" id="cpage-lexicon">
+  <div class="cfg-card">
+    <h3>📚 生活词表（instance_lexicon.json）</h3>
+    <div class="cfg-note">生活锚词：TA 日常一说必指的专属主词；方言词：对方常说、TA 要听懂的词（写入 <code>dialect_overrides</code>，运行时命中才注入参照提示）。其余字段 (life_tree 等) 沿用示例结构不变。</div>
+    <div class="cfg-field"><label>生活锚词（用逗号 / 顿号 / 换行分隔）</label><textarea id="l-anchors" rows="3" placeholder="看星星、虾虎、金剑山"></textarea></div>
+    <div class="cfg-field" style="margin-top:12px"><label>方言词（一行一条：词 = 意思）</label><textarea id="l-dialect" rows="6" placeholder="孃孃 = 对不熟的年长女性的称呼（阿姨）；他这么叫你妈，你自己仍叫妈"></textarea></div>
+    <div class="cfg-actions"><button onclick="saveLexicon()">保存生活词表</button><span class="cfg-msg" id="lv-msg"></span></div>
+  </div>
+</div>
+
+<div class="page" id="cpage-persona">
+  <div class="cfg-card">
+    <h3>🧬 角色基本信息</h3>
+    <div class="cfg-note">当前角色：<b id="pe-key"></b>（修改的是 <code>api_brain/personas/&lt;角色&gt;.json</code>；人物卡副标题 = identity_line 去掉「你是X，」）。</div>
+    <div class="cfg-grid">
+      <div class="cfg-field"><label>昵称 / 小名（short_name）</label><input type="text" id="pe-short"></div>
+      <div class="cfg-field"><label>规则里指你的代词（user_pronoun）</label><select id="pe-pronoun"><option value="他">他</option><option value="她">她</option></select></div>
+      <div class="cfg-field" style="grid-column:1/-1"><label>一句话人设（identity_line）</label><input type="text" id="pe-identity" placeholder="你是小满，一个喜欢安静看云的普通年轻人。"></div>
+    </div>
+    <div class="cfg-actions"><button onclick="savePersona()">保存角色基本信息</button><span class="cfg-msg" id="pe-msg"></span></div>
+  </div>
+  <div class="cfg-card">
+    <h3>📝 人格与规则文件编辑</h3>
+    <div class="cfg-note">人格小节（<code>companion-ui/人格/&lt;角色&gt;/*.md</code>，如 人格设定.md / 设定.md / 生活素材.md）和规则（<code>api_brain/rules/*.md</code>）。保存前会自动备份到 <code>api_brain/memories/admin_backups/</code>。</div>
+    <div class="cfg-grid">
+      <div class="cfg-field"><label>文件类别</label><select id="pf-kind" onchange="fillFileNames()"><option value="persona">人格小节（当前角色目录）</option><option value="rule">规则（api_brain/rules）</option></select></div>
+      <div class="cfg-field"><label>文件</label><select id="pf-name" onchange="loadAdminFile()"></select></div>
+    </div>
+    <div class="cfg-field" style="margin-top:12px"><label>内容（Markdown）</label><textarea id="pf-text" rows="20" spellcheck="false" placeholder="选择文件后显示内容"></textarea></div>
+    <div class="cfg-actions"><button onclick="loadAdminFile()">重新载入</button><button onclick="saveAdminFile()">保存文件</button><span class="cfg-msg" id="pf-msg"></span></div>
+  </div>
+</div>
+
+<div class="page" id="cpage-runtime">
+  <div class="cfg-card">
+    <h3>🧩 玩法插件开关</h3>
+    <div class="cfg-note">对应 <code>brain_config.json → plugins.items</code>。关闭后重启聊天窗口生效；记忆网络的开关只控制后台记忆，不影响开发者管理平台入口。</div>
+    <div id="rv-plugins"></div>
+  </div>
+  <div class="cfg-card">
+    <h3>💬 主动消息</h3>
+    <div class="cfg-grid">
+      <div class="cfg-field"><label>开关</label><label class="cfg-check"><input type="checkbox" id="rv-pro-enabled"> 开启主动消息（TA 会主动找你）</label></div>
+      <div class="cfg-field"><label>每日最多主动发几条</label><input type="text" id="rv-pro-max"></div>
+      <div class="cfg-field"><label>可发时段起（HH:MM）</label><input type="text" id="rv-pro-start"></div>
+      <div class="cfg-field"><label>可发时段止（HH:MM）</label><input type="text" id="rv-pro-end"></div>
+      <div class="cfg-field"><label>最小间隔（分钟）</label><input type="text" id="rv-pro-gap"></div>
+      <div class="cfg-field"><label>最小空闲（分钟）</label><input type="text" id="rv-pro-idle"></div>
+    </div>
+  </div>
+  <div class="cfg-card">
+    <h3>🧠 其他运行开关</h3>
+    <div class="cfg-inline">
+      <label class="cfg-check"><input type="checkbox" id="rv-vision"> 看图（vision.enabled）</label>
+      <label class="cfg-check"><input type="checkbox" id="rv-voice"> 语音（voice.enabled）</label>
+    </div>
+    <div class="cfg-inline" style="margin-top:8px">
+      <label class="cfg-check"><input type="checkbox" id="rv-mem"> 记忆网络总开关</label>
+      <label class="cfg-check"><input type="checkbox" id="rv-mem-llm"> 记忆定期维护（llm_maintain）</label>
+      <label class="cfg-check"><input type="checkbox" id="rv-mem-ingest"> 自动入网（auto_ingest）</label>
+      <label class="cfg-check"><input type="checkbox" id="rv-mem-weekly"> 周合并（weekly）</label>
+      <label class="cfg-check"><input type="checkbox" id="rv-mem-handnote"> 手记（handnote）</label>
+    </div>
+  </div>
+  <div class="cfg-card" style="padding:12px 16px">
+    <div class="cfg-actions" style="margin-top:0"><button onclick="saveRuntime()">保存运行配置</button><span class="cfg-msg" id="rv-msg"></span></div>
+  </div>
+</div>
+
 <div id="trace-box" class="trace-mask" onclick="if(event.target===this)closeTrace()">
   <div class="trace-panel"><span class="tp-x" onclick="closeTrace()" title="关闭(Esc)">✕</span>
     <div id="trace-body"></div>
@@ -313,9 +493,11 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
 
 <script>
 let ENTRIES=[];
+let currentMemTab='devtest';
 function switchTab(name){
-  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
-  document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));
+  currentMemTab = name;
+  document.querySelectorAll('#memTabs .tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===name));
+  document.querySelectorAll('#group-memory .page').forEach(x=>x.classList.toggle('active',x.id==='page-'+name));
   if(name==='check') loadCheck();
   if(name==='maint') loadMaint();
   if(name==='habits') loadHabits();
@@ -323,11 +505,221 @@ function switchTab(name){
   if(name==='anchor') loadAnchor();
   if(name==='devtest') dtInit();
 }
-document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
+document.querySelectorAll('#memTabs .tab').forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
 async function api(p,m,body){
   const o={method:m||'GET'};
   if(body){o.headers={'Content-Type':'application/json'};o.body=JSON.stringify(body)}
   return (await fetch(p,o)).json();
+}
+
+/* ============================================================
+   开发者管理平台（2026-12-28 重构）
+   顶级导航：记忆网络（二级页签，沿用原有页面）/ 模型服务 / 我的信息 / 世界观 /
+   时间线 / 生活词表 / 人格与规则 / 玩法与插件
+   ============================================================ */
+let ADMIN_DATA = null, currentTop = 'memory';
+function _el(id){ return document.getElementById(id); }
+function setCfgMsg(id, text, ok){
+  const el=_el(id); if(!el) return;
+  el.textContent = text || '';
+  el.className = 'cfg-msg' + (ok === true ? ' ok' : (ok === false ? ' err' : ''));
+}
+function switchTop(top){
+  currentTop = top;
+  document.querySelectorAll('#topnav .tn').forEach(x=>x.classList.toggle('active',x.dataset.top===top));
+  const memTabs=_el('memTabs'), memGroup=_el('group-memory'), isMem=(top==='memory');
+  if(memTabs) memTabs.style.display = isMem ? '' : 'none';
+  if(memGroup) memGroup.classList.toggle('active', isMem);
+  document.querySelectorAll('.page').forEach(x=>{
+    if(x.closest('#group-memory')){ if(!isMem) x.classList.remove('active'); return; }
+    x.classList.toggle('active', x.id === 'cpage-' + top);
+  });
+  if(isMem){ switchTab(currentMemTab || 'devtest'); return; }
+  ensureAdmin().then(()=>fillAdminPage(top)).catch(e=>{
+    const c=document.querySelector('#cpage-'+top+' .cfg-card');
+    if(c && !c.querySelector('.cfg-loaderr')){ const d=document.createElement('div'); d.className='muted cfg-loaderr'; d.style.color='#f87171'; d.textContent='配置读取失败：'+String(e.message||e); c.prepend(d); }
+  });
+}
+document.querySelectorAll('#topnav .tn').forEach(t=>t.onclick=()=>switchTop(t.dataset.top));
+async function ensureAdmin(force){
+  if(ADMIN_DATA && !force) return ADMIN_DATA;
+  const r = await api('/api/admin/config');
+  if(!r || r.ok === false) throw new Error((r && r.error) || '配置读取失败');
+  ADMIN_DATA = r;
+  fillAdminAll(r);
+  return r;
+}
+function fillAdminPage(top){ /* 数据已在 ensureAdmin 时填好；这里处理按需拉取 */ }
+async function adminPost(path, body, msgId){
+  try{
+    const r = await api(path, 'POST', body);
+    if(!r || r.ok === false){ setCfgMsg(msgId, (r && r.error) || '保存失败', false); return null; }
+    setCfgMsg(msgId, (r && r.message) || '已保存', true);
+    ADMIN_DATA = null;
+    await ensureAdmin(true);
+    return r;
+  }catch(e){ setCfgMsg(msgId, '保存失败：' + String(e.message || e), false); return null; }
+}
+function fillAdminAll(r){
+  /* ---- provider ---- */
+  const sel=_el('pv-name'); if(sel){
+    const cur=sel.value;
+    sel.innerHTML = r.providers.map(p=>`<option value="${esc(p.name)}">${esc(p.label)}（${esc(p.name)}）</option>`).join('');
+    const aux=_el('pv-aux');
+    aux.innerHTML = '<option value="">辅助：跟随主服务</option>' + r.providers.map(p=>`<option value="${esc(p.name)}">${esc(p.label)}（${esc(p.name)}）</option>`).join('');
+    aux.value = r.aux_provider || '';
+    if(cur && r.providers.some(p=>p.name===cur)) sel.value=cur;
+    else if(r.provider && r.providers.some(p=>p.name===r.provider)) sel.value=r.provider;
+    fillProviderFields();
+  }
+  /* ---- user ---- */
+  const u=r.user||{};
+  const setv=(id,v)=>{const e=_el(id); if(e) e.value=v||'';};
+  setv('u-name',u.name); setv('u-gender',u.gender); setv('u-profile',u.profile_line);
+  setv('u-place',u.place); setv('u-background',u.background); setv('u-qq',u.qq_id);
+  /* ---- world ---- */
+  const w=r.world||{};
+  const wm=_el('w-mode'); if(wm){ wm.value=w.mode||'two'; }
+  const gsel=_el('w-geo');
+  if(gsel){ gsel.innerHTML=(r.world_geos||[]).map(g=>`<option value="${esc(g.key)}">${esc(g.label)}</option>`).join(''); gsel.value=w.geo||'same_city'; }
+  setv('w-near',(w.worlds||{}).near); setv('w-far',(w.worlds||{}).far); setv('w-gate',(w.worlds||{}).gate);
+  toggleWorldFields();
+  /* ---- time ---- */
+  const t=r.time||{};
+  setv('t-pb',t.persona_birth); setv('t-pe',t.persona_enroll_year); setv('t-ub',t.user_birth); setv('t-ue',t.user_enroll_year); setv('t-together',t.together_date);
+  /* ---- lexicon ---- */
+  const lx=r.lexicon||{};
+  const la=_el('l-anchors'); if(la) la.value=(lx.anchors||[]).join('、');
+  const ld=_el('l-dialect'); if(ld) ld.value=Object.entries(lx.dialect||{}).map(([k,v])=>`${k} = ${v}`).join('\n');
+  /* ---- persona ---- */
+  const pe=r.persona||{};
+  const pk=_el('pe-key'); if(pk) pk.textContent=r.persona_key||'';
+  setv('pe-short',pe.short_name); setv('pe-identity',pe.identity_line); setv('pe-pronoun',pe.user_pronoun||'他');
+  fillFileNames();
+  /* ---- runtime ---- */
+  const rv=r.runtime||{};
+  const pl=r.plugins||{};
+  const box=_el('rv-plugins');
+  if(box){
+    box.innerHTML=(pl.items||[]).map(it=>`<div class="cfg-plug-row"><label class="cfg-check" style="margin:0"><input type="checkbox" data-pid="${esc(it.id)}" ${it.enabled?'checked':''}> <b>${esc(it.label)}</b></label><span class="muted">${esc(it.desc||'')}</span></div>`).join('') || '<div class="muted">没有插件项</div>';
+  }
+  const pro=r.proactive||{};
+  const chk=(id,on)=>{const e=_el(id); if(e) e.checked=!!on;};
+  chk('rv-pro-enabled',pro.enabled); setv('rv-pro-start',pro.window_start); setv('rv-pro-end',pro.window_end); setv('rv-pro-max',pro.max_per_day); setv('rv-pro-gap',pro.min_gap_minutes); setv('rv-pro-idle',pro.min_idle_minutes);
+  chk('rv-vision',(r.vision||{}).enabled); chk('rv-voice',(r.voice||{}).enabled);
+  const mm=r.memory||{};
+  chk('rv-mem',mm.enabled); chk('rv-mem-llm',mm.llm_maintain_enabled); chk('rv-mem-ingest',mm.auto_ingest_enabled);
+  chk('rv-mem-weekly',mm.weekly_enabled); chk('rv-mem-handnote',mm.handnote_enabled);
+}
+function fillProviderFields(){
+  if(!ADMIN_DATA) return;
+  const name=(_el('pv-name')||{}).value;
+  const p=(ADMIN_DATA.providers||[]).find(x=>x.name===name);
+  if(!p) return;
+  _el('pv-base').value=p.base_url||''; _el('pv-model').value=p.model||'';
+  _el('pv-temp').value=(p.temperature==null?'':p.temperature); _el('pv-max').value=(p.max_tokens==null?'':p.max_tokens);
+  _el('pv-key').value=''; _el('pv-key').placeholder=p.api_key_set?'已设置（留空不改）':(p.api_key_env?('未填文件 Key；可用环境变量 '+p.api_key_env):'未设置');
+  _el('pv-env').value=p.api_key_env||'';
+  _el('pv-active').checked=(ADMIN_DATA.provider===name);
+  _el('pv-cur').textContent='当前主服务：'+(ADMIN_DATA.provider||'—')+(ADMIN_DATA.aux_provider?('；辅助：'+ADMIN_DATA.aux_provider):'');
+  setCfgMsg('pv-msg','');
+}
+async function saveProvider(){
+  const name=_el('pv-name').value;
+  if(!name){ setCfgMsg('pv-msg','请选择服务',false); return; }
+  await adminPost('/api/admin/save/provider',{
+    name, base_url:_el('pv-base').value.trim(), model:_el('pv-model').value.trim(),
+    temperature:_el('pv-temp').value.trim(), max_tokens:_el('pv-max').value.trim(),
+    api_key:_el('pv-key').value.trim(), set_active:_el('pv-active').checked,
+    aux_provider:_el('pv-aux').value
+  },'pv-msg');
+}
+async function saveUser(){
+  await adminPost('/api/admin/save/user',{
+    name:_el('u-name').value.trim(), gender:_el('u-gender').value,
+    profile_line:_el('u-profile').value.trim(), place:_el('u-place').value.trim(),
+    background:_el('u-background').value.trim(), qq_id:_el('u-qq').value.trim()
+  },'uv-msg');
+}
+function toggleWorldFields(){
+  const one=(_el('w-mode').value==='one');
+  _el('w-geo-wrap').style.display = one ? '' : 'none';
+  _el('w-gate-wrap').style.display = one ? 'none' : '';
+}
+function applyGeoDefaults(){
+  if(!ADMIN_DATA) return;
+  const g=(ADMIN_DATA.world_geos||[]).find(x=>x.key===_el('w-geo').value);
+  if(!g) return;
+  const n=_el('w-near').value.trim(), f=_el('w-far').value.trim();
+  const allDefault=[].concat(...(ADMIN_DATA.world_geos||[]).map(x=>[x.near,x.far]));
+  if(!n || allDefault.includes(n)) _el('w-near').value=g.near;
+  if(!f || allDefault.includes(f)) _el('w-far').value=g.far;
+}
+async function saveWorld(){
+  await adminPost('/api/admin/save/world',{
+    mode:_el('w-mode').value, geo:_el('w-geo').value,
+    worlds:{ near:_el('w-near').value.trim(), far:_el('w-far').value.trim(), gate:_el('w-gate').value.trim() }
+  },'wv-msg');
+}
+async function saveTime(){
+  await adminPost('/api/admin/save/time',{
+    persona_birth:_el('t-pb').value.trim(), persona_enroll_year:_el('t-pe').value.trim(),
+    user_birth:_el('t-ub').value.trim(), user_enroll_year:_el('t-ue').value.trim(),
+    together_date:_el('t-together').value.trim()
+  },'tv-msg');
+}
+async function saveLexicon(){
+  await adminPost('/api/admin/save/lexicon',{ anchors:_el('l-anchors').value, dialect:_el('l-dialect').value },'lv-msg');
+}
+async function savePersona(){
+  await adminPost('/api/admin/save/persona',{
+    short_name:_el('pe-short').value.trim(), identity_line:_el('pe-identity').value.trim(),
+    user_pronoun:_el('pe-pronoun').value
+  },'pe-msg');
+}
+async function saveRuntime(){
+  const plugins=[...document.querySelectorAll('#rv-plugins input[data-pid]')].map(cb=>({id:cb.dataset.pid,enabled:cb.checked}));
+  await adminPost('/api/admin/save/runtime',{
+    plugins,
+    proactive:{ enabled:_el('rv-pro-enabled').checked, window_start:_el('rv-pro-start').value.trim(), window_end:_el('rv-pro-end').value.trim(),
+      max_per_day:_el('rv-pro-max').value.trim(), min_gap_minutes:_el('rv-pro-gap').value.trim(), min_idle_minutes:_el('rv-pro-idle').value.trim() },
+    vision:{ enabled:_el('rv-vision').checked }, voice:{ enabled:_el('rv-voice').checked },
+    memory:{ enabled:_el('rv-mem').checked, llm_maintain_enabled:_el('rv-mem-llm').checked,
+      auto_ingest_enabled:_el('rv-mem-ingest').checked, weekly_enabled:_el('rv-mem-weekly').checked, handnote_enabled:_el('rv-mem-handnote').checked }
+  },'rv-msg');
+}
+function fillFileNames(){
+  if(!ADMIN_DATA) return;
+  const kind=(_el('pf-kind')||{}).value || 'persona';
+  const files=((ADMIN_DATA.files||{})[kind])||[];
+  const sel=_el('pf-name'); if(!sel) return;
+  const cur=sel.value;
+  sel.innerHTML = files.length ? files.map(f=>`<option value="${esc(f)}">${esc(f)}</option>`).join('') : '<option value="">（没有可编辑的 .md 文件）</option>';
+  if(cur && files.includes(cur)) sel.value=cur;
+  else if(files.length) { sel.value=files[0]; loadAdminFile(); }
+  else { _el('pf-text').value=''; }
+}
+async function loadAdminFile(){
+  if(!ADMIN_DATA) return;
+  const kind=_el('pf-kind').value, name=_el('pf-name').value;
+  if(!name){ _el('pf-text').value=''; return; }
+  setCfgMsg('pf-msg','载入中…');
+  try{
+    const r=await api('/api/admin/file?kind='+encodeURIComponent(kind)+'&name='+encodeURIComponent(name));
+    if(!r || r.ok===false){ setCfgMsg('pf-msg',(r&&r.error)||'读取失败',false); return; }
+    _el('pf-text').value=r.text||'';
+    setCfgMsg('pf-msg','已载入：'+name);
+  }catch(e){ setCfgMsg('pf-msg','读取失败：'+String(e.message||e),false); }
+}
+async function saveAdminFile(){
+  const kind=_el('pf-kind').value, name=_el('pf-name').value;
+  if(!name){ setCfgMsg('pf-msg','没有选择文件',false); return; }
+  if(!confirm('确认保存 '+name+' ？旧版本会自动备份，重启聊天窗口/brain 后生效。')) return;
+  await adminPost('/api/admin/file/save',{kind,name,text:_el('pf-text').value},'pf-msg');
+}
+function initAdminPlatform(){
+  const stat=_el('stat'); if(stat && !stat.textContent) stat.textContent='本地管理服务 · 127.0.0.1';
+  switchTop('memory');
 }
 
 /* ---------- 🧷 锚点体检（2026-12-07：待审/待固化两页已删，改为自动写入体检） ---------- */
@@ -1544,7 +1936,7 @@ async function habitReject(i){
   else alert('已标记为继续观察，候选与日期证据保留。');
   loadHabits();
 }
-dtInit();
+initAdminPlatform();
 </script>
 <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
 </body></html>
