@@ -35,6 +35,7 @@ from _shared_serialize import (
     NICK_ME, NICK_AI, PANEL_FACES, FACE_NAMES, _WEEKDAYS,
     read_cfg_persona, persona_mem_paths,   # persona.memory_file / impression_file（造示例角色 §2.5）
     persona_gender_code, default_avatar_rel,   # 默认头像按角色性别选女版/男版剪影
+    subst_time_placeholders,   # 人物卡副标题里的 {{年龄}}/{{年级}} 等时间线占位符
     tokenize_text, tokens_to_plain,
     sep_label as _sep_label_shared, need_sep as _need_sep_shared,
     serialize_item as _serialize_shared,
@@ -112,7 +113,8 @@ def _ava_rel_path():
         return ""
 
 def _profile_line():
-    """人物卡副标题：取角色自己的 identity_line（去掉开头「你是<角色名>，」）；空 → 空串。"""
+    """人物卡副标题：取角色自己的 identity_line（去掉开头「你是<角色名>，」）；空 → 空串。
+    {{年龄}}/{{年级}}/{{在一起}} 等时间线占位符按 time_anchors.json 当轮值替换后再显示。"""
     try:
         _cfg, _persona_doc = read_cfg_persona()
         s = str(_persona_doc.get("identity_line") or "").strip()
@@ -122,7 +124,7 @@ def _profile_line():
                 if s.startswith(pre):
                     s = s[len(pre):].strip()
                     break
-        return s
+        return subst_time_placeholders(s)
     except Exception:
         return ""
 HISTORY_FILE = _HIST_DIR / f"{USER_ID}.jsonl"

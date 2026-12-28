@@ -44,6 +44,7 @@ from _shared_serialize import (
     NICK_ME, NICK_AI, PANEL_FACES, build_history_items,
     HistMutex, gen_seq,
     persona_gender_code, default_avatar_rel,   # 默认头像按角色性别选女版/男版剪影
+    subst_time_placeholders,   # 人物卡副标题里的 {{年龄}}/{{年级}} 等时间线占位符
 )
 
 # ============================================================
@@ -78,7 +79,8 @@ def _ava_rel_path():
         return ""
 
 def _profile_line():
-    """人物卡副标题：取角色自己的 identity_line（去掉开头「你是<角色名>，」）；空 → 空串。"""
+    """人物卡副标题：取角色自己的 identity_line（去掉开头「你是<角色名>，」）；空 → 空串。
+    {{年龄}}/{{年级}}/{{在一起}} 等时间线占位符按 time_anchors.json 当轮值替换后再显示。"""
     try:
         s = str((persona or {}).get("identity_line") or "").strip()
         nm = str((persona or {}).get("name") or "").strip()
@@ -87,7 +89,7 @@ def _profile_line():
                 if s.startswith(pre):
                     s = s[len(pre):].strip()
                     break
-        return s
+        return subst_time_placeholders(s)
     except Exception:
         return ""
 

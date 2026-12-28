@@ -50,6 +50,95 @@ def read_cfg_persona():
     return cfg, persona
 
 
+_TA_CACHE = {"mtime": None, "data": {}}
+
+
+def _load_time_anchors_shared():
+    try:
+        p = _ROOT / "api_brain" / "time_anchors.json"
+        if not p.exists():
+            return {}
+        m = p.stat().st_mtime
+        if _TA_CACHE.get("mtime") == m:
+            return _TA_CACHE.get("data") or {}
+        data = json.loads(p.read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            data = {}
+        _TA_CACHE.update({"mtime": m, "data": data})
+        return data
+    except Exception:
+        return {}
+
+
+def _grade_of(enroll_year, now):
+    try:
+        ey = int(enroll_year)
+    except Exception:
+        return ""
+    anchor = datetime(now.year, 9, 1)
+    school_year = now.year if now >= anchor else now.year - 1
+    seq = school_year - ey + 1
+    if seq > 4:
+        return "已毕业"
+    if seq < 1:
+        return "未入学"
+    name = {1: "大一", 2: "大二", 3: "大三", 4: "大四"}[seq]
+    if now.month in (7, 8):
+        name += "（暑假）"
+    return name
+
+
+def time_placeholder_values(now=None):
+    """读 api_brain/time_anchors.json，算 {{年龄}} / {{年级}} / {{在一起}} / {{他的年级}}（与 brain.time_values 同口径）。"""
+    now = now or datetime.now()
+    a = _load_time_anchors_shared()
+    me = a.get("我") if isinstance(a.get("我"), dict) else {}
+    him = a.get("他") if isinstance(a.get("他"), dict) else {}
+
+    def _dt(s):
+        try:
+            return datetime.strptime(str(s).strip(), "%Y-%m-%d")
+        except Exception:
+            return None
+
+    out = {}
+    b = _dt(me.get("birth"))
+    if b is not None:
+        out["年龄"] = str(now.year - b.year - (1 if (now.month, now.day) < (b.month, b.day) else 0))
+    g = _grade_of(me.get("enroll_year"), now)
+    if g:
+        out["年级"] = g
+    gh = _grade_of(him.get("enroll_year"), now)
+    if gh:
+        out["他的年级"] = gh
+    t0 = _dt(a.get("在一起"))
+    if t0 is not None:
+        months = (now.year - t0.year) * 12 + (now.month - t0.month)
+        if now.day < t0.day:
+            months -= 1
+        if months < 0:
+            months = 0
+        y, m = divmod(months, 12)
+        if months < 1:
+            out["在一起"] = "不满 1 个月"
+        elif y == 0:
+            out["在一起"] = f"{m} 个月"
+        elif m == 0:
+            out["在一起"] = f"{y} 年"
+        else:
+            out["在一起"] = f"{y} 年 {m} 个月"
+    return out
+
+
+def subst_time_placeholders(text, now=None):
+    """把文本里的 {{年龄}}/{{年级}}/{{在一起}}/{{他的年级}} 换成当前值（未登记的占位符原样保留）。"""
+    s = str(text or "")
+    if "{{" not in s:
+        return s
+    vals = time_placeholder_values(now)
+    return re.sub(r"\{\{\s*([^{}]+?)\s*\}\}", lambda m: vals.get(m.group(1).strip(), m.group(0)), s)
+
+
 def gender_code(raw):
     """性别文字 → "female" / "male" / ""（男女/女男/female/male 等写法都认）。"""
     g = str(raw or "").strip().lower()
