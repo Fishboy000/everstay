@@ -1,0 +1,3 @@
+# QQ 适配器依赖（官方 QQBot 小号通道；按需安装，不装不影响桌面聊天）
+requests>=2.31
+websockets>=12

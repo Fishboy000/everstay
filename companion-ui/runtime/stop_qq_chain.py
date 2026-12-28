@@ -1,61 +1,83 @@
 # -*- coding: utf-8 -*-
-"""纯 Python 停止 QQ 链路：watchdog -> bridge -> NapCat -> QQ（brain 由管理端另行控制）。
+"""纯 Python 停止本副本的 QQ 链路：watchdog → bridge → 本副本的 NapCat 进程树。
 
-2026-09-26 修顺序：原来一次性全停，watchdog 可能在被杀前的那一瞬间又把 bridge 拉起来
-（新进程不在枚举结果里 → 残留）。现在先停 watchdog，等它死透，再停链路组件。
+2026-12-28 修：
+  · 匹配只认本副本路径（同机并存稳定版/开源版时不会误杀别的副本）；
+  · 只停本副本 NapCat 启动的进程树（NapCatWinBootMain.exe 及其子进程），
+    不再按进程名杀所有 QQ.exe —— 避免关软件把用户自己的 QQ 客户端一起关掉；
+  · 顺序仍先停 watchdog，再停 bridge，最后停 NapCat 进程树。
 """
-import subprocess, time
+import subprocess
+import time
+from pathlib import Path
 
-def _stop(match_ps, timeout=15):
-    subprocess.run(["powershell","-NoProfile","-NonInteractive","-Command", match_ps],
-                   capture_output=True, timeout=timeout,
-                   creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+HERE = Path(__file__).resolve().parent          # companion-ui/runtime 或 midsummer-cicada/runtime
+ROOT = HERE.parents[1]                          # 副本根目录（api_brain / companion-ui 的上一级）
 
-# 1) 先停 watchdog（含 vbs 启动器），断掉自动拉起
-_STOP_WD = ("Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { "
-            "($_.CommandLine -like '*watchdog*.ps1*') -or ($_.CommandLine -like '*watchdog_hidden.vbs*') "
-            "} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
+
+def _root_ps() -> str:
+    return str(ROOT).replace("'", "''").lower()
+
+
+def _stop(match_ps: str, timeout: int = 15):
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", match_ps],
+            capture_output=True, timeout=timeout,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except Exception:
+        pass
+
+
+# 1) 先停 watchdog（含 vbs 启动器），断掉自动拉起；只匹配本副本路径。
+_STOP_WD = """
+$rt = '%s'
+Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+  $_.CommandLine -and $_.CommandLine.ToLower().Contains($rt) -and (
+    $_.CommandLine -like '*watchdog*.ps1*' -or $_.CommandLine -like '*watchdog_hidden.vbs*'
+  )
+} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+""" % _root_ps()
 _stop(_STOP_WD)
-time.sleep(2)   # 等它真的退出
+time.sleep(2)   # 等 watchdog 真正退出，防止它把 bridge 又拉起来
 
-# 2) 先停 bridge（无状态要落盘 ⇒ 照旧硬杀）
-#    2026-10-17 回修单2 §R3：本脚本的语义是「**QQ 整链下线：两条线的桥都停**」——
-#    两个调用方都是整链场景：offline_shutdown.py:49（关窗秒关收尾）、
-#    sim_chat_web.pyw:3617（面板「停止 QQ 链路」）。
-#    ⇒ 判据必须【两个关键词都匹配】：大号 qq_bridge_napcat.py + 小号 qq_bridge_v2.py。
-#    ⛔ 别为了"精确"去读 .qq_lane_state.json 只停一条 —— 关窗时两条都该停，
-#       按 state 只停一条反而会漏（state 写坏 / 两条都在跑 时）。
-_STOP_BRIDGE = ("Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { "
-                "$_.CommandLine -like '*qq_bridge_napcat.py*' -or "
-                "$_.CommandLine -like '*qq_bridge_v2.py*' "
-                "} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
+# 2) 再停 bridge（两条线都匹配：大号 qq_bridge_napcat.py + 小号 qq_bridge_v2.py），限定本副本路径。
+_STOP_BRIDGE = """
+$rt = '%s'
+Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+  $_.CommandLine -and $_.CommandLine.ToLower().Contains($rt) -and (
+    $_.CommandLine -like '*qq_bridge_napcat.py*' -or $_.CommandLine -like '*qq_bridge_v2.py*'
+  )
+} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+""" % _root_ps()
 _stop(_STOP_BRIDGE)
 
-
-def _qq_alive():
-    """QQ.exe / NapCatWinBootMain.exe 是否还有存活"""
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                        "((Get-Process QQ,NapCatWinBootMain -ErrorAction SilentlyContinue) | Measure-Object).Count"],
-                       capture_output=True, timeout=15,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    try:
-        return int((r.stdout or b"").decode("utf-8", "replace").strip() or 0) > 0
-    except Exception:
-        return False
-
-
-# 3) QQ / NapCat：先发礼貌关闭（不带强制参数）⇒ 让它自己退，登录态才有可能落盘
-#    （2026-10-16：原来一律强制杀 ⇒ 登录态不落盘 ⇒ 下次启动要重新扫码）
-_STOP_QQ_POLITE = ("Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { "
-                   "$_.Name -in 'QQ.exe','NapCatWinBootMain.exe' "
-                   "} | ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }")
-_STOP_QQ_FORCE = ("Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { "
-                  "$_.Name -in 'QQ.exe','NapCatWinBootMain.exe' "
-                  "} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }")
-_stop(_STOP_QQ_POLITE)                                # ① 礼貌关
-_t0 = time.time()
-while time.time() - _t0 < 3.0 and _qq_alive():        # ② 轮询等它自己退（上限 3s）
-    time.sleep(0.5)
-_stop(_STOP_QQ_FORCE)                                 # ③ 仍在才硬杀兜底
-time.sleep(2)
-print("QQ 链路已停止（watchdog 已先停，不会再拉起）")
+# 3) 停本副本的 NapCat 进程树（NapCatWinBootMain.exe 及其子进程 QQ.exe）。
+#    不按名字全局杀 QQ.exe —— 用户自己的 QQ 客户端可能也开着。
+_STOP_NAPCAT_TREE = """
+$rt = '%s'
+$all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+$roots = @($all | Where-Object {
+  $_.Name -eq 'NapCatWinBootMain.exe' -and $_.CommandLine -and $_.CommandLine.ToLower().Contains($rt)
+})
+if ($roots.Count -gt 0) {
+  $kill = New-Object 'System.Collections.Generic.HashSet[int]'
+  foreach ($p in $roots) { [void]$kill.Add([int]$p.ProcessId) }
+  $changed = $true
+  while ($changed) {
+    $changed = $false
+    foreach ($proc in $all) {
+      if ($kill.Contains([int]$proc.ParentProcessId) -and -not $kill.Contains([int]$proc.ProcessId)) {
+        [void]$kill.Add([int]$proc.ProcessId)
+        $changed = $true
+      }
+    }
+  }
+  foreach ($procId in $kill) { Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue }
+  Write-Output ("napcat_tree=" + ($kill -join ','))
+}
+""" % _root_ps()
+_stop(_STOP_NAPCAT_TREE)
+time.sleep(0.5)
+print("QQ 链路已停止（仅本副本：watchdog / bridge / NapCat 进程树；未动其它副本与个人 QQ）")

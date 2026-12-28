@@ -4232,7 +4232,8 @@ def main():
     # 2026-10-13（关窗秒关）：写会话代际号 —— 收尾进程据此判断「窗口是否已被重开」。
     # 旧收尾进程跑完会核验 pid == 本进程 pid，不等就 abort（别把新窗口拉起的服务停掉）。
     try:
-        import os                        # ⚠️ 模块级没有 import os，必须就地 import（惯例见 1328/2417）
+        # 模块顶部已 import os；这里不要再局部 import，否则整个 main() 里的 os 会被当成未赋值局部变量
+        # （2026-12-28 修：此前导致 main 里 AUMID 那段报 UnboundLocalError「不能访问局部变量 os」）。
         atomic_write_text(SIM_SESSION, json.dumps(
             {"pid": os.getpid(),
              "started_at": datetime.now().isoformat(timespec="seconds")},

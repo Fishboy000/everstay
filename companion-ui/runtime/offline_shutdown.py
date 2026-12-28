@@ -25,6 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+UI_DIR = HERE.parent
 WSL_EXE = r"C:\Windows\System32\wsl.exe"
 TTS_PORT = 28123
 
@@ -38,15 +39,34 @@ def _find_root():
     for p in [HERE, *HERE.parents]:
         if (p / "api_brain" / "brain.py").exists():
             return p
-    return HERE.parent
+    return UI_DIR
 
 
 ROOT = _find_root()
-SESS_FILE = ROOT / "companion-ui" / ".sim_session.json"
-PEND_FILE = ROOT / "companion-ui" / ".offline_pending.json"
-LOG_FILE = ROOT / "companion-ui" / "tools" / "runtime" / "offline_shutdown.log"
-PYTHONW = ROOT / "python311" / "pythonw.exe"
-STOP_CHAIN = ROOT / "companion-ui" / "tools" / "runtime" / "stop_qq_chain.py"
+# 2026-12-28 修：路径全部相对本文件所在副本（开源版 companion-ui / 稳定版 midsummer-cicada 通用）。
+SESS_FILE = UI_DIR / ".sim_session.json"
+PEND_FILE = UI_DIR / ".offline_pending.json"
+LOG_FILE = UI_DIR / "tools" / "runtime" / "offline_shutdown.log"
+
+
+def _pick_pythonw():
+    """优先用本副本的 venv pythonw；稳定版旧布局仍是 python311/pythonw.exe。
+    2026-12-28 修：开源版没有 python311/，之前硬编码会让后台收尾派不起来。"""
+    for p in (ROOT / ".venv" / "Scripts" / "pythonw.exe",
+              ROOT / "python311" / "pythonw.exe"):
+        if p.exists():
+            return p
+    exe = Path(sys.executable)
+    if exe.name.lower() == "pythonw.exe":
+        return exe
+    alt = exe.with_name("pythonw.exe")
+    return alt if alt.exists() else exe
+
+
+PYTHONW = _pick_pythonw()
+# 2026-12-28 修：stop_qq_chain.py 实际与 offline_shutdown.py 同在 runtime/；
+# 旧代码误写到 tools/runtime，导致每次关窗都 skipped(no script)，QQ 桥一直残留。
+STOP_CHAIN = HERE / "stop_qq_chain.py"
 
 
 def _now():

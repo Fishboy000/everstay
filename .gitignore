@@ -116,3 +116,7 @@ __pycache__/
 .wbtmp/
 # 内部 UI 评审物料（截图/评审稿，~39MB，不进公开仓库）
 UI美化评审/
+
+# ---- 安装包构建产物 ----
+dist/
+installer_build/
