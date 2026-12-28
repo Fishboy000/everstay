@@ -513,8 +513,18 @@ function syncControls(){
 }
 function syncTabVisibility(){
   if(!P) return;
+  /* 2026-12-28：一界模式线路名是「线上 / 线下」，两界才是「线上 / 穿越线」 */
+  const one = !!(window.WORLD_API && WORLD_API.isOne && WORLD_API.isOne());
   const off = P.tabs.find(t => t.dataset.line === 'offline');
-  if(off) off.style.display = warpOn ? '' : 'none';
+  if(off){
+    off.textContent = one ? '线下' : '穿越线';
+    off.style.display = warpOn ? '' : 'none';
+  }
+  const onTab = P.tabs.find(t => t.dataset.line === 'online');
+  if(onTab) onTab.textContent = '线上';
+  if(P.warpHint) P.warpHint.textContent = one
+    ? '开启「线上 / 线下」插件后，可配置线下的背景。'
+    : '开启「去那边」插件后，可配置那边的背景。';
   P.warpHint.hidden = warpOn;
 }
 function selectTab(key){
