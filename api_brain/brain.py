@@ -338,12 +338,31 @@ def _clean_outbound_text(x: str) -> str:
 #   改为落盘 + 12 小时时效：既不因重启丢失，也不会拿很久以前的记录凭空空注入。
 
 
+def _strip_world_mode_blocks(text: str, mode: str = "") -> str:
+    """规则文件里的世界形态条件块：`{{#two}}...{{/two}}` / `{{#one}}...{{/one}}`。
+    按当前 world.json.mode 只保留对应块、整块删掉另一种形态的句子；
+    没有条件块的规则文件原样返回。异常时按 two 处理。"""
+    if not text or "{{#" not in text:
+        return text
+    if not mode:
+        try:
+            mode = str(_load_world().get("mode") or "two")
+        except Exception:
+            mode = "two"
+    for _m in ("two", "one"):
+        _pat = r"\{\{#" + _m + r"\}\}(.*?)\{\{/" + _m + r"\}\}"
+        text = re.sub(_pat, (lambda mm: mm.group(1)) if _m == mode else (lambda mm: ""), text, flags=re.S)
+    return text
+
+
 def _read_rule_file(name: str) -> str:
     """读 rules/ 下的规则文件（载体声明等）；缺失/异常返回空串。
 
     2026-12-04：支持 `文件名.md#节名1,节名2` —— 按 `## 节名` 取正文后拼接。
     世界与载体.md 要"通用节 + 该 mode 那一节"，整份读会把另外两条线的规则一起塞进来。
-    不带 `#` 的老写法行为不变（整份读）。"""
+    不带 `#` 的老写法行为不变（整份读）。
+    2026-12-27：支持 `{{#two}}...{{/two}}` / `{{#one}}...{{/one}}` 条件块，按 world.json.mode 裁掉
+    另一形态的句子（权威.md / 协议.md 等公共规则文件用它适配世界形态）。"""
     try:
         fname, _, sec = name.partition("#")
         p = RULES_DIR / fname
@@ -351,7 +370,7 @@ def _read_rule_file(name: str) -> str:
             return ""
         text = p.read_text(encoding="utf-8").strip()
         if not sec:
-            return text
+            return _strip_world_mode_blocks(text)
         parts = []
         for s in [x.strip() for x in sec.split(",") if x.strip()]:
             m = re.search(r"^## " + re.escape(s) + r"[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
@@ -359,7 +378,7 @@ def _read_rule_file(name: str) -> str:
                 parts.append(m.group(1).strip())
             else:
                 log.warning("[_read_rule_file] 找不到节：%s in %s", s, fname)
-        return "\n\n".join(parts)
+        return _strip_world_mode_blocks("\n\n".join(parts))
     except Exception:
         log.warning("[_read_rule_file] 静默异常（原 except: pass）", exc_info=True)
     return ""
@@ -1984,8 +2003,9 @@ def handle_batch(req: dict, cfg, provider, persona_system: str, memory=None, per
                         cross_lines.append(_mm.group(1) + "：" + _c[_mm.end():])
                     else:
                         cross_lines.append(("他：" if d.get("role") == "user" else "她：") + _c)
-                notes.append("[穿越线记忆·她记得的事，供她回忆；不是眼前正在发生的对话，勿当成对方当前的话｜「他：」只是标注谁在说话，跟他说话一律用「你」]\n【%s】\n%s"
-                             % (cross_label, "\n".join(cross_lines)))
+                _cross_tag = ("穿越线记忆" if str(_load_world().get("mode") or "two") == "two" else "另一条线记忆")
+                notes.append("[%s·她记得的事，供她回忆；不是眼前正在发生的对话，勿当成对方当前的话｜「他：」只是标注谁在说话，跟他说话一律用「你」]\n【%s】\n%s"
+                             % (_cross_tag, cross_label, "\n".join(cross_lines)))
         except Exception as e:
             log.warning(f"[穿越线记忆] 注入失败: {e}")
     # 前情提要层（低权重）：另一线旧对话，压缩注入（逐条带时间 + 更早概况；0=关闭）

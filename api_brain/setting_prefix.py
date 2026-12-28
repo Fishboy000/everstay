@@ -59,15 +59,15 @@ def _drop_section(text: str, title: str) -> str:
 
 
 def build_memory_setting_prefix(persona_dir=None, card_path="") -> str:
-    """记忆整理用的设定前缀：人格\设定.md（身份/家庭/关系/称呼）+ 世界与载体.md#世界申明（通用）+ 印象卡固定区。
+    """记忆整理用的设定前缀：人格\设定.md（身份/家庭/关系/称呼）+ 当前世界形态的世界申明（两界=世界与载体.md#世界申明（通用）；一界=世界与载体-同世界.md#世界申明（通用·同世界））+ 印象卡固定区。
     读不到就返回空串（静默降级，不影响原流程）。"""
     if not SETTING_PREFIX_ON:
         return ""          # 【留空】见 SETTING_PREFIX_ON 上方的说明
     parts = []
     try:
         if persona_dir:
-            # 2026-12-04：事实层三块 —— 人格\设定.md（她是谁）+ 他\档案.md（他是谁）+ 世界与载体.md#世界申明（通用）。
-            #   缺一块就丢东西：缺世界申明会丢"她过不去 / 门是他开的"，缺档案会把他家的事当编的。
+            # 2026-12-04：事实层三块 —— 人格\设定.md（她是谁）+ 他\档案.md（他是谁）+ 世界申明（按 world.json 形态取）。
+            #   缺一块就丢东西：缺世界申明会丢两边关系/世界边界，缺档案会把他家的事当编的。
             t = read_file_smart(Path(persona_dir) / "设定.md", "full")
             # 2026-12-04：他的客观档案独立成 他\档案.md；沉淀/审计也要看见，否则会把他家的事当编的。
             h = ""
@@ -77,8 +77,19 @@ def build_memory_setting_prefix(persona_dir=None, card_path="") -> str:
                 log.warning(f"[记忆] 设定前缀·他的档案读取失败: {e}")
             w = ""
             try:
-                from brain import _read_rule_file
-                w = _read_rule_file("世界与载体.md#世界申明（通用）")
+                from brain import _read_rule_file, _load_world
+                _wld = _load_world()
+                # 2026-12-27：世界申明跟当前世界形态走 —— 从 carriers 的第一条 rule 取声明节
+                #   （两界=世界与载体.md#世界申明（通用）；一界=世界与载体-同世界.md#世界申明（通用·同世界））。
+                _stmt_rule = ""
+                for _meta in (_wld.get("carriers") or {}).values():
+                    _r = str((_meta or {}).get("rule") or "")
+                    if _r:
+                        _stmt_rule = _r.split(",")[0]
+                        break
+                if not _stmt_rule:
+                    _stmt_rule = str(_wld.get("rule_file") or "世界与载体.md") + "#世界申明（通用）"
+                w = _read_rule_file(_stmt_rule)
             except Exception as e:
                 log.warning(f"[记忆] 设定前缀·世界申明读取失败: {e}")
             # 2026-12-04：「我眼里的他」单列在下面，这里从档案全文里摘掉，免得同一段进前缀两遍
