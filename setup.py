@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """
 setup.py · 首次运行初始化向导（分板块引导）
 
@@ -7,9 +7,9 @@ setup.py · 首次运行初始化向导（分板块引导）
   ② 你的信息      你的名字（TA 怎么称呼你）/ 人称 / 简介 / QQ / 所在地 / 身份背景
   ③ 世界观        世界形态（两个世界+门 / 同一个世界）+ 称呼 {near}/{far}/{gate}
   ④ 角色设定      角色是谁：名字、昵称、一句话人设、性格、日常、喜好、说话方式、关系、边界
-  ⑤ 时间线        角色/你的生日、入学年份、在一起日期（用于自动算年龄/年级/在一起多久，可留空）
+  ⑤ 时间线        角色/你的生日、入学年份、重要的关系日子（用于自动算年龄/年级/关系日子过了多久，可留空）
   ⑥ 生活词表      角色的专属锚词（一说必指的日常主词，可留空）
-  ⑦ 偏好与玩法    主动消息开关/时段、启用哪些插件（去那边 / QQ / 手机端 / 记忆网络 / 聊天背景）
+  ⑦ 偏好与玩法    主动消息开关/时段、启用哪些插件（去那边 / QQ / 手机端 / 开发者管理 / 聊天背景）
 
 运行：
     python setup.py              # 交互式引导（命令行版）
@@ -18,7 +18,8 @@ setup.py · 首次运行初始化向导（分板块引导）
 产出（全部落在本地，且均已被 .gitignore 忽略，不会随代码泄露）：
     api_brain/providers/<provider>.json      # 填入了 api_key（若提供）
     api_brain/personas/<角色名>.json          # 新角色声明
-    companion-ui/人格/<角色名>/              # 人格设定 + 生活素材 + 记忆文件
+    companion-ui/人格/                        # 当前人格：设定.md / 生活锚点.md / 生活素材.md + 头像（gitignore）
+companion-ui/记忆/                        # 记忆模板（与人格并列，gitignore）
     companion-ui/他/                         # 用户侧记忆空模板
     api_brain/brain_config.json              # 主配置（缺失时从 example 复制）
     api_brain/world.json                     # 世界观用词（{near}/{far}/{gate}）
@@ -61,7 +62,7 @@ setup.py · 首次运行初始化向导（分板块引导）
       "persona_enroll_year": 2024,      # 角色入学年份（学生才填，可空）
       "user_birth": "",                 # 你的生日（可空）
       "user_enroll_year": null,         # 你的入学年份（可空）
-      "together_date": "",              # 在一起日期（可空）
+      "together_date": "",              # 重要的关系日子（可空；不一定是恋爱关系起点）
 
       "anchor_words": ["看云", "旧书市"],  # 角色专属锚词（可空 / 也可传逗号分隔字符串）
 
@@ -98,9 +99,13 @@ WORLD_FILE = API_DIR / "world.json"
 TIME_ANCHORS_FILE = API_DIR / "time_anchors.json"
 LEXICON_EXAMPLE = API_DIR / "instance_lexicon.example.json"
 LEXICON_FILE = API_DIR / "instance_lexicon.json"
+DIALECT_PACKS_FILE = API_DIR / "rules" / "dialect_packs.json"   # 内置方言包（按地区自适应）
 LIFE_EXAMPLE = ROOT / "companion-ui" / "人格示例" / "生活素材.md"
 
-PERSONA_ROOT = ROOT / "companion-ui" / "人格"      # 新角色目录（gitignore）
+PERSONA_ROOT = ROOT / "companion-ui" / "人格"      # 当前人格目录（与稳定版一致：设定.md / 生活锚点.md / 生活素材.md 直接放这里，gitignore）
+PERSONA_MEM_ROOT = ROOT / "companion-ui" / "记忆"  # 记忆目录（与人格并列，对应 runtime 的 MEM_DIR，gitignore）
+AVATAR_DIR = ROOT / "companion-ui" / "ui" / "avatar"
+DEFAULT_AVATAR = AVATAR_DIR / "default_avatar.png"
 HIM_ROOT = ROOT / "companion-ui" / "他"            # 用户侧记忆（gitignore）
 
 RULE_CONSISTENCY = "{ROOT}/api_brain/rules/core/角色一致性.md"
@@ -330,27 +335,39 @@ def as_bool(v, default):
 
 
 def normalize_date(s):
-    """把用户输入的日期整理成 YYYY-MM-DD；空/非法返回 None。"""
+    """把用户输入的日期整理成 YYYY-MM-DD；空/非法返回 None。
+    兼容 2002-5-21 / 2002/5/21 / 2002.5.21 / 2002年5月21日 / 20020521 / 全角数字等常见写法，
+    并校验真实日历日期与 1900–2100 年份范围（防呆：别让格式差异导致写空或写失败）。"""
     s = str(s or "").strip()
     if not s:
         return None
-    for fmt in ("%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d", "%Y年%m月%d日"):
-        try:
-            return datetime.strptime(s, fmt).strftime("%Y-%m-%d")
-        except ValueError:
-            continue
-    return None
+    s = s.translate(str.maketrans("０１２３４５６７８９／－．", "0123456789/-.")).strip()
+    m = (re.match(r"^(\d{4})\s*[-/.年]\s*(\d{1,2})\s*[-/.月]\s*(\d{1,2})\s*日?$", s)
+         or re.match(r"^(\d{4})(\d{2})(\d{2})$", s)
+         or re.match(r"^(\d{4})\s+(\d{1,2})\s+(\d{1,2})$", s))
+    if not m:
+        return None
+    y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+    if not (1900 <= y <= 2100):
+        return None
+    try:
+        return datetime(y, mo, d).strftime("%Y-%m-%d")
+    except ValueError:
+        return None
 
 
 def normalize_year(v):
-    """入学年份 → int；空/非法返回 None。"""
-    s = str(v or "").strip()
+    """入学年份 → int；空/非法返回 None。兼容 '2024' / '2024年' / '2024.0' / 全角数字。"""
+    s = str(v or "").strip().translate(str.maketrans("０１２３４５６７８９", "0123456789")).strip()
     if not s:
         return None
-    try:
-        y = int(float(s))
-    except ValueError:
-        return None
+    if re.match(r"^\d{4}$", s):
+        y = int(s)
+    else:
+        m = re.match(r"^(\d{4})(?:\.0+)?\s*年?$", s)
+        if not m:
+            return None
+        y = int(m.group(1))
     return y if 1900 <= y <= 2100 else None
 
 
@@ -405,6 +422,80 @@ def write_provider_key(provider_name, api_key):
     data["api_key"] = api_key
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return data
+
+
+AUX_PROVIDER_NAME = "aux"
+
+
+def write_aux_provider(answers):
+    """后台记忆/写侧独立辅助模型：
+      · 前端/CLI 传了结构化字段（aux_enabled / aux_preset / aux_model / aux_api_key / aux_base_url）时走这里：
+          - aux_enabled=False → 清空 answers["aux_provider"]（跟随主模型）
+          - aux_enabled=True  → 以所选预设 provider 文件为底，覆盖 base_url/model/api_key，
+                                另存为 api_brain/providers/aux.json，并把 answers["aux_provider"] 指向 "aux"
+      · 没传结构化字段（老 CLI 直接填 provider 名）→ 不动，沿用旧逻辑（aux_provider=已有 provider 名）。
+    返回 {"used","enabled","ok","written":[相对路径],"summary"/"error"}。"""
+    a = answers if isinstance(answers, dict) else {}
+    structured = any(k in a for k in ("aux_enabled", "aux_preset", "aux_model", "aux_api_key", "aux_base_url"))
+    if not structured:
+        return {"used": False, "enabled": bool(str(a.get("aux_provider") or "").strip()),
+                "ok": True, "written": [], "summary": ""}
+    enabled = as_bool(a.get("aux_enabled"), False)
+    if not enabled:
+        a["aux_provider"] = ""
+        return {"used": True, "enabled": False, "ok": True, "written": [], "summary": "辅助模型：跟随主模型"}
+    preset = str(a.get("aux_preset") or "").strip().lower()
+    if not preset:
+        ap = str(a.get("aux_provider") or "").strip().lower()
+        preset = ap if (ap and ap != AUX_PROVIDER_NAME) else str(a.get("provider") or "deepseek").strip().lower()
+    base_path = PROVIDERS_DIR / f"{preset}.json"
+    if not base_path.exists():
+        return {"used": True, "enabled": True, "ok": False, "written": [],
+                "error": f"辅助模型选了未知的提供方「{preset}」"}
+    try:
+        data = json.loads(base_path.read_text(encoding="utf-8"))
+    except Exception as e:
+        return {"used": True, "enabled": True, "ok": False, "written": [],
+                "error": f"读取提供方基准 {preset}.json 失败：{e}"}
+    base_url = str(a.get("aux_base_url") or "").strip().rstrip("/")
+    model = str(a.get("aux_model") or "").strip()
+    api_key = str(a.get("aux_api_key") or "").strip()
+    if preset == "custom":
+        if not base_url or not model:
+            return {"used": True, "enabled": True, "ok": False, "written": [],
+                    "error": "辅助模型选了自定义接口：需要填 Base URL 和模型名"}
+        if not (base_url.startswith("http://") or base_url.startswith("https://")):
+            return {"used": True, "enabled": True, "ok": False, "written": [],
+                    "error": "辅助模型的 Base URL 要以 http:// 或 https:// 开头"}
+        data["base_url"] = base_url
+        data["api_key_env"] = ""
+        is_local = ("localhost" in base_url) or ("127.0.0.1" in base_url) or ("::1" in base_url)
+        if not api_key and not is_local:
+            return {"used": True, "enabled": True, "ok": False, "written": [],
+                    "error": "辅助模型的自定义接口还需要填 API Key"}
+    else:
+        if base_url:
+            data["base_url"] = base_url
+        if not model:
+            model = str(data.get("model") or "").strip()
+    base_eff = str(data.get("base_url") or "")
+    is_local = ("localhost" in base_eff) or ("127.0.0.1" in base_eff) or ("::1" in base_eff)
+    if not model and not is_local:
+        return {"used": True, "enabled": True, "ok": False, "written": [],
+                "error": f"请填辅助模型的模型名（提供方：{preset} 的默认模型为空）"}
+    if api_key:
+        data["api_key"] = api_key
+    data["name"] = AUX_PROVIDER_NAME
+    data["label"] = f"辅助模型（后台记忆 · 来自 {preset}）"
+    data["type"] = data.get("type") or "openai_compatible"
+    data["preset"] = preset
+    data["model"] = model
+    data["notes"] = "初始化引导生成的独立辅助模型配置（后台记忆/写侧用）；可手动改 base_url / api_key / model。"
+    path = PROVIDERS_DIR / f"{AUX_PROVIDER_NAME}.json"
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    a["aux_provider"] = AUX_PROVIDER_NAME
+    return {"used": True, "enabled": True, "ok": True, "written": [f"api_brain/providers/{AUX_PROVIDER_NAME}.json"],
+            "summary": f"辅助模型：{preset} · {model or 'auto'} → providers/{AUX_PROVIDER_NAME}.json"}
 
 
 def sanitize_name(s):
@@ -496,17 +587,17 @@ def build_persona_json(persona_name, answers):
     d = {
         "name": persona_name,
         "label": f"{persona_name}（我的伴侣）",
-        "dir": "{ROOT}/companion-ui/人格/" + dname,
+        "dir": "{ROOT}/companion-ui/人格",
         "files": {
-            f"{dname}.md": "full",
+            "设定.md": "full",
             RULE_CONSISTENCY: "full",
-            "记忆/示例记忆.md": "sections:4000:noarchive",
+            "生活锚点.md": "full:stripquote",
         },
         "policy": "all",
         "user_pronoun": user_pronoun,
-        "life": f"{{ROOT}}/companion-ui/人格/{dname}/生活素材.md",
-        "memory_file": f"{{ROOT}}/companion-ui/人格/{dname}/记忆/示例记忆.md",
-        "impression_file": f"{{ROOT}}/companion-ui/人格/{dname}/记忆/印象卡.md",
+        "life": "{ROOT}/companion-ui/人格/生活素材.md",
+        "memory_file": "{ROOT}/companion-ui/记忆/示例记忆.md",
+        "impression_file": "{ROOT}/companion-ui/记忆/印象卡.md",
         "identity_line": identity_line,
         "short_name": short_name,
     }
@@ -573,12 +664,9 @@ def render_persona_md(persona_name, answers):
                             "- 玩笑有分寸；对方明确说不喜欢的就不提。")
 
     lines = [
-        f"# {persona_name}",
+        f"# {persona_name}·设定",
         "",
-        f"> 这是 {persona_name} 的人格设定，由初始化引导生成。没写的板块留了模板骨架，"
-        "随时打开这个文件改成你想要的。",
-        "",
-        "## 我是谁",
+        "## 基础信息",
         *who,
         "",
         "## 来路",
@@ -599,7 +687,7 @@ def render_persona_md(persona_name, answers):
         "## 日常",
         daily,
         "",
-        "## 喜欢和不喜欢",
+        "## 爱好",
         f"- 喜欢：{likes}",
         f"- 不喜欢：{dislikes}",
         "",
@@ -612,10 +700,10 @@ def render_persona_md(persona_name, answers):
         "## 方言小习惯",
         dialect,
         "",
-        "## 我们怎么认识的",
+        "## 遇见",
         acquaintance,
         "",
-        "## 我们现在的关系",
+        "## 关系",
         relation,
         f"- 我平时叫你「{call_user}」。",
         "",
@@ -633,7 +721,7 @@ def render_persona_md(persona_name, answers):
 
 
 def build_setting_md(persona_name, answers):
-    """生活刷新用的精简设定（人格/<角色>/设定.md）：固定 5 节，供 后台生活刷新 {设定} 占位。
+    """旧版精简设定（保留兼容，不再作为 设定.md 写入）：固定 5 节，供 后台生活刷新 {设定} 占位。
     节名必须保持：基础信息 / 家庭 / 学校与日常 / 性格 / 爱好。"""
     a = answers or {}
     basic = [f"- 名字：{persona_name}"]
@@ -682,36 +770,52 @@ def build_setting_md(persona_name, answers):
 
 
 def build_life_md(persona_name, answers):
-    """生活素材.md：给生活刷新插件取素材（节名对应 后台提示词库 的占位符）。"""
+    """生活素材.md：按稳定版结构写（设定 / 取材范围 / 允许人物 / 场景例 / 物件例 / 家人与宠物）。"""
     a = answers or {}
 
     def _one(key, default):
         v = str(a.get(key) or "").strip()
         return v if v else default
 
-    radius = _one("life_radius", f"{persona_name} 常去的生活圈（住处附近、常走的路、常去的店）")
-    people = _one("life_people", "家人、一两个常来往的朋友或同事（不要虚构陌生人）")
+    def _split_items(raw):
+        return [x.strip(" -。.") for x in re.split(r"[、,，;；\n]+", str(raw or "")) if x.strip(" -。.")]
+
+    def _bullets(raw, default):
+        items = _split_items(raw)
+        if not items:
+            items = [default]
+        return "\n".join("- " + it for it in items[:10])
+
+    identity = _one("identity_line", f"你是{persona_name}，一个有自己的日子的人。")
+    summary = identity
+    if summary.startswith("你是" + persona_name):
+        summary = "她是" + summary[len("你是"):] if len(summary) > 3 else summary
+    city = str(a.get("persona_city") or "").strip()
+    job = str(a.get("persona_job") or "").strip()
+    extra = "，".join(x for x in (city, job) if x)
+    if extra and extra not in summary:
+        summary += f"（{extra}）"
+    radius = _one("life_radius", "住处附近、常走的那条路、常去的小店")
+    people = _one("life_people", "家人、一两个常来往的朋友或同事")
     scenes = _multiline(a.get("life_scenes"),
                         "- 在常去的地方消磨一会儿\n- 在家做点手边小事\n- 路上遇到的小插曲")
     objects = _one("life_objects", "手机、常用的杯子、随身带的小物件")
     family = _multiline(a.get("persona_family"), "- 家人不多提")
     return "\n".join([
-        "# 生活素材",
-        "",
-        f"> 这是 {persona_name} 的日常取材范围，由初始化引导按角色设定生成。"
-        "生活刷新插件从这里取「可用的日常素材」。",
+        "## 设定",
+        summary,
         "",
         "## 取材范围",
-        radius,
+        _bullets(radius, "住处附近、常走的那条路、常去的小店"),
         "",
         "## 允许人物",
-        people,
+        _bullets(people, "家人、一两个常来往的朋友或同事"),
         "",
         "## 场景例",
         scenes,
         "",
         "## 物件例",
-        objects,
+        _bullets(objects, "手机、常用的杯子、随身带的小物件"),
         "",
         "## 家人与宠物",
         family,
@@ -719,26 +823,111 @@ def build_life_md(persona_name, answers):
     ])
 
 
+def build_anchor_md(persona_name, answers):
+    """生活锚点.md：按稳定版结构（习惯 / 周围地点 / 物品 / 家里）生成固定项，供时效层回写锚点槽。"""
+    a = answers or {}
+    lines = [
+        "# 生活锚点",
+        "",
+        "> TA 生活里说定过的固定东西：尺寸、名字、地点、做法、作息。",
+        "> 作用是防前后矛盾 —— 以后对话里再提到，照这里说的来，别改口。",
+        "> 不收设定里已有的（那些在 `设定.md`）；不收“今天怎么样”这类流水（那些归 `记忆/最近几天.md`）。",
+        "",
+    ]
+
+    def _split_items(raw):
+        return [x.strip(" -。.") for x in re.split(r"[、,，;；\n]+", str(raw or "")) if x.strip(" -。.")]
+
+    # 习惯：保留可回写的「- 作息：值」行；persona_daily 的其余行作为常驻习惯
+    habit_lines = ["- 作息：按自己的节奏过日子"]
+    daily_lines = [ln.strip().lstrip("- ").strip() for ln in str(a.get("persona_daily") or "").splitlines() if ln.strip()]
+    for dl in daily_lines[:4]:
+        if dl and dl not in ("有自己的小日子：上班或上学、吃饭、发呆、见朋友，慢慢来。",):
+            habit_lines.append("- " + dl.rstrip("。"))
+    lines += ["## 习惯", *habit_lines, ""]
+
+    # 周围地点 / 物品 / 家里：从生活素材字段拆成稳定版那种短条目
+    lines += ["## 周围地点"]
+    for it in (_split_items(a.get("life_radius")) or ["住处附近、常走的那条路、常去的小店"]):
+        lines.append("- " + it)
+    lines.append("")
+
+    lines += ["## 物品"]
+    for it in (_split_items(a.get("life_objects")) or ["手机", "常用的杯子", "随身带的小物件"]):
+        lines.append("- " + it)
+    lines.append("")
+
+    lines += ["## 家里"]
+    for it in (_split_items(a.get("life_people")) or ["家人", "一两个常来往的朋友或同事"]):
+        lines.append("- " + it)
+    for ln in str(a.get("persona_family") or "").splitlines():
+        t = ln.strip().lstrip("- ").strip()
+        if t and t not in ("家里的事不多提，问起来会简单说两句。",):
+            lines.append("- " + t.rstrip("。"))
+    lines.append("")
+    # 自定义锚点槽（词表里配了其它固定项时）：放在最后，等时效层回写值
+    full = a.get("lexicon_full") if isinstance(a.get("lexicon_full"), dict) else {}
+    raw_seeds = full.get("timeliness_seed") if isinstance(full.get("timeliness_seed"), list) else []
+    extra = []
+    for sd in raw_seeds:
+        if not isinstance(sd, dict):
+            continue
+        key = str(sd.get("id") or "")
+        lb = str(sd.get("anchor_line") or "").strip()
+        if not lb or lb in ("作息",) or key == "k_schedule":
+            continue
+        if lb not in extra:
+            extra.append(lb)
+    if extra:
+        lines += ["## 其他固定项"]
+        for lb in extra:
+            lines.append(f"- {lb}：待补充")
+        lines.append("")
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def _ensure_persona_avatars(dname):
+    """没有自定义头像/立绘时先放默认占位图：ui/avatar/<角色>_avatar.png 供界面用；
+    人格/<角色>_avatar.png、人格/<角色>.png 与稳定版目录结构对齐（之后可直接替换成自己的图）。"""
+    targets = [AVATAR_DIR / f"{dname}_avatar.png",
+               PERSONA_ROOT / f"{dname}_avatar.png",
+               PERSONA_ROOT / f"{dname}.png"]
+    if not DEFAULT_AVATAR.exists():
+        return
+    for t in targets:
+        try:
+            if not t.exists():
+                t.parent.mkdir(parents=True, exist_ok=True)
+                t.write_bytes(DEFAULT_AVATAR.read_bytes())
+        except Exception:
+            pass
+
+
 def write_persona_files(persona_name, answers, overwrite_md=False, md_override=None):
-    """生成 人格/<角色>/ 目录下的人格设定 + 生活素材/设定 + 记忆文件。
-    overwrite_md=True：按当前确认的设定重写 人格设定.md / 设定.md / 生活素材.md（引导里写入 / 最终提交时用）；
+    """生成与稳定版一致的人格目录结构：
+      companion-ui/人格/设定.md      完整人格设定（16 节）
+      companion-ui/人格/生活锚点.md  固定项（作息/常去地点/随身物件…）
+      companion-ui/人格/生活素材.md  生活刷新取材范围
+      companion-ui/人格/<角色>.png、<角色>_avatar.png  默认占位图（可自行替换）
+      companion-ui/记忆/             记忆模板（与人格并列）
     默认 False：已存在则不覆盖正文（保留手改）。"""
-    dname = persona_dir_name(persona_name)
-    d = PERSONA_ROOT / dname
-    mem = d / "记忆"
+    d = PERSONA_ROOT
+    mem = PERSONA_MEM_ROOT
+    d.mkdir(parents=True, exist_ok=True)
     mem.mkdir(parents=True, exist_ok=True)
 
-    persona_md = d / f"{dname}.md"
-    if overwrite_md or not persona_md.exists():
-        if md_override:
-            persona_md.write_text(str(md_override), encoding="utf-8")   # 用户在预览里手改过：按原文写入
-        else:
-            persona_md.write_text(render_persona_md(persona_name, answers), encoding="utf-8")
-
-    # 生活刷新用的精简设定（固定 5 节）
+    # 主设定文件：与稳定版一致叫 设定.md（不再额外生成 <角色>.md）
     setting_md = d / "设定.md"
     if overwrite_md or not setting_md.exists():
-        setting_md.write_text(build_setting_md(persona_name, answers), encoding="utf-8")
+        if md_override:
+            setting_md.write_text(str(md_override), encoding="utf-8")   # 用户在预览里手改过：按原文写入
+        else:
+            setting_md.write_text(render_persona_md(persona_name, answers), encoding="utf-8")
+
+    # 生活锚点.md（时效层锚点槽会回写这里的「- 名称：值」行）
+    anchor_md = d / "生活锚点.md"
+    if overwrite_md or not anchor_md.exists():
+        anchor_md.write_text(build_anchor_md(persona_name, answers), encoding="utf-8")
 
     # 生活素材：有生活类设定就按角色生成；没有才退回示例模板
     has_life = any(str((answers or {}).get(k) or "").strip()
@@ -753,6 +942,9 @@ def write_persona_files(persona_name, answers, overwrite_md=False, md_override=N
         else:
             life_md.write_text("# 生活素材\n\n> 生活事件刷新从这里取素材。\n", encoding="utf-8")
 
+    _ensure_persona_avatars(persona_dir_name(persona_name))
+
+    # 记忆模板放在与人格并列的 companion-ui/记忆/（对应 runtime 的 MEM_DIR）
     for fname, content in (
         ("示例记忆.md", MEM_EXAMPLE),
         ("印象卡.md", IMPRESSION_EXAMPLE),
@@ -834,8 +1026,8 @@ def apply_config(cfg, answers):
 
     mem = cfg.setdefault("memory", {})
     if isinstance(mem, dict):
-        mem["memory_file"] = f"{{ROOT}}/companion-ui/人格/{dname}/记忆/示例记忆.md"
-        mem["midmem_file"] = f"{{ROOT}}/companion-ui/人格/{dname}/记忆/最近几天.md"
+        mem["memory_file"] = "{ROOT}/companion-ui/记忆/示例记忆.md"
+        mem["midmem_file"] = "{ROOT}/companion-ui/记忆/最近几天.md"
         nm = mem.get("nickname_map")
         if not isinstance(nm, dict):
             nm = {}
@@ -846,7 +1038,7 @@ def apply_config(cfg, answers):
 
     imp = cfg.setdefault("impression_card", {})
     if isinstance(imp, dict):
-        imp["path"] = f"{{ROOT}}/companion-ui/人格/{dname}/记忆/印象卡.md"
+        imp["path"] = "{ROOT}/companion-ui/记忆/印象卡.md"
         if qq_str:
             imp["uid"] = qq_str
         if user_name:
@@ -885,6 +1077,14 @@ def apply_config(cfg, answers):
                 it = items.setdefault(k, {})
                 if isinstance(it, dict):
                     it["enabled"] = as_bool(answers.get(key), True)
+        # 世界切换插件随世界形态换文案：一界=手机（线上）(线上/线下切换)；两界=去那边
+        if isinstance(items.get("warp"), dict):
+            _one_w = _norm_world_mode(answers.get("world_mode")) == "one"
+            items["warp"]["label"] = "手机（线上）" if _one_w else "去那边"
+            items["warp"]["desc"] = ("在线上（手机聊天）和线下（见面）之间切换" if _one_w
+                                     else "打开世界面板，一键前往 / 返回 TA 那边")
+            items["warp"]["off_hint"] = ("关掉后不能切换线上 / 线下" if _one_w
+                                         else "关掉后人物卡上不再显示前往那边的入口")
 
     return cfg
 
@@ -1016,13 +1216,34 @@ def parse_dialect_words(raw):
     return out
 
 
+def _lex_persona_flat(answers):
+    """从扁平的 answers 里取角色相关字段拼成 persona dict（写词表兜底用）。"""
+    a = answers or {}
+    return {
+        "name": a.get("persona_name") or "",
+        "job": a.get("persona_job") or "",
+        "daily": a.get("persona_daily") or "",
+        "likes": a.get("persona_likes") or "",
+        "life_radius": a.get("life_radius") or "",
+        "life_objects": a.get("life_objects") or "",
+        "life_people": a.get("life_people") or "",
+        "life_scenes": a.get("life_scenes") or "",
+        "dialect": a.get("persona_dialect") or "",
+    }
+
+
 def write_lexicon(answers):
-    """生活词表板块：填了锚词或方言词才生成 instance_lexicon.json（在示例词表副本上覆盖对应字段）。"""
+    """生活词表：锚词 / 方言词 / 别名 / 生活树 / 活动判定 / 状态锚点…整套写进 instance_lexicon.json。
+    以引导生成（或预览手改）的整套词表 lexicon_full 为准；缺的字段按角色设定兜底，
+    不再沿用示例角色（小满）的词表内容。填了锚词或方言词之一才生成文件。"""
     a = answers or {}
     anchors = parse_anchor_words(a.get("anchor_words"))
     dwords = parse_dialect_words(a.get("dialect_words"))
     if not anchors and not dwords:
         return None
+    persona = _lex_persona_flat(a)
+    raw_full = a.get("lexicon_full") if isinstance(a.get("lexicon_full"), dict) else {}
+    full = _normalize_lex_full(raw_full, persona, anchors)
     if LEXICON_EXAMPLE.exists():
         try:
             lex = json.loads(LEXICON_EXAMPLE.read_text(encoding="utf-8"))
@@ -1032,17 +1253,14 @@ def write_lexicon(answers):
         lex = {}
     if not isinstance(lex, dict):
         lex = {}
-    if anchors:
-        lex["anchor_words"] = anchors
-        lex["fixed_event_hints"] = list(anchors)
-        lex["aliases"] = {}
-    if dwords:
-        prev = lex.get("dialect_overrides") if isinstance(lex.get("dialect_overrides"), dict) else {}
-        merged = dict(prev)
-        merged.update(dwords)
-        lex["dialect_overrides"] = merged
-    lex["_doc"] = ("由初始化引导生成的词表（基于示例结构，覆盖锚词/方言词；其余字段沿用示例，"
-                   "可之后手动编辑：anchor_words / aliases / dialect_overrides / life_tree / life_face_words 等）。")
+    lex.update(full)
+    lex["anchor_words"] = anchors
+    lex["dialect_overrides"] = dwords
+    lex["_doc"] = ("由初始化引导生成的整套实例词表（按角色设定生成，覆盖实例词表的各个方面："
+                   "anchor_words 锚词 / aliases 口语别名 / generic_tags_extra 泛词称呼 / sf_act_table 状态帧活动判定 / "
+                   "life_tree 生活树 / life_face_words 生活面关键词 / hook_stop3 主动消息停用词 / "
+                   "ttl_long_hints 长期记忆提示 / dialect_overrides 方言词 / fixed_event_hints 固定事件词 / "
+                   "timeliness_seed 状态锚点种子 / anchor_state_keys 状态锚点槽），可之后手动编辑。")
     LEXICON_FILE.write_text(json.dumps(lex, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     return anchors if anchors else []
 
@@ -1061,6 +1279,13 @@ def run(answers):
         written.append(f"api_brain/providers/{provider}.json")
         print(f"[setup] api_key → providers/{provider}.json")
 
+    _aux = write_aux_provider(answers)
+    if _aux.get("ok") is False:
+        raise RuntimeError(_aux.get("error") or "辅助模型配置有误")
+    if _aux.get("written"):
+        written += _aux["written"]
+        print("[setup] " + _aux["summary"])
+
     persona_name = (answers.get("persona_name") or "").strip() or "小满"
     dname = persona_dir_name(persona_name)
     persona = build_persona_json(persona_name, answers)
@@ -1070,8 +1295,9 @@ def run(answers):
     print(f"[setup] persona → personas/{dname}.json")
 
     d = write_persona_files(persona_name, answers, overwrite_md=True, md_override=md_override)
-    written.append(f"companion-ui/人格/{dname}/")
-    print(f"[setup] 人格目录 → {d.relative_to(ROOT)}")
+    written.append("companion-ui/人格/")
+    written.append("companion-ui/记忆/")
+    print(f"[setup] 人格目录 → {d.relative_to(ROOT)}（设定.md / 生活锚点.md / 生活素材.md）")
 
     write_him_templates()
     written.append("companion-ui/他/")
@@ -1094,7 +1320,7 @@ def run(answers):
     anchors = write_lexicon(answers)
     if anchors is not None:
         written.append("api_brain/instance_lexicon.json")
-        print(f"[setup] instance_lexicon.json → 锚词 {anchors} / 方言词 {len(parse_dialect_words(answers.get('dialect_words')))} 条")
+        print(f"[setup] instance_lexicon.json → 锚词 {anchors} / 方言词 {len(parse_dialect_words(answers.get('dialect_words')))} 条 / 整套词表已生成")
 
     persona["_written"] = written
     return persona
@@ -1103,10 +1329,10 @@ def run(answers):
 # 每个板块「用户明确说写入」时落盘的内容（brain_config 仍只在第⑦步最终提交时写）。
 _BOARD_TARGETS = {
     "provider": "api_brain/providers/<当前服务>.json（保存 API Key）",
-    "persona": "api_brain/personas/<角色>.json 与 companion-ui/人格/<角色>/",
+    "persona": "api_brain/personas/<角色>.json、companion-ui/人格/（设定.md / 生活锚点.md / 生活素材.md）与 companion-ui/记忆/",
     "world": "api_brain/world.json（世界形态 + 称呼）",
     "timeline": "api_brain/time_anchors.json",
-    "lexicon": "api_brain/instance_lexicon.json（锚词 / 方言词）",
+    "lexicon": "api_brain/instance_lexicon.json（整套词表：锚词 / 别名 / 生活树 / 活动判定 / 方言词…）",
 }
 
 
@@ -1155,6 +1381,15 @@ def write_board(board, answers):
             summary = f"已写入 providers/{provider}.json（API Key 已保存）"
         else:
             summary = "没有填新的 API Key（沿用环境变量或本地模型），无需写文件"
+        _aux = write_aux_provider(answers)
+        if _aux.get("ok") is False:
+            return {"ok": False, "board": board, "written": written,
+                    "summary": _aux.get("error") or "辅助模型配置有误"}
+        if _aux.get("written"):
+            written += _aux["written"]
+            summary = (summary + "；" if summary else "") + _aux["summary"]
+        elif _aux.get("used") and not _aux.get("enabled"):
+            summary = (summary + "；" if summary else "") + "辅助模型：跟随主模型"
 
     elif board == "persona":
         persona_name = (answers.get("persona_name") or "").strip() or "小满"
@@ -1164,10 +1399,11 @@ def write_board(board, answers):
         pj.write_text(json.dumps(persona, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         written.append(f"api_brain/personas/{dname}.json")
         write_persona_files(persona_name, answers, overwrite_md=True, md_override=md_override)
-        written.append(f"companion-ui/人格/{dname}/")
+        written.append("companion-ui/人格/")
+        written.append("companion-ui/记忆/")
         write_him_templates()
         written.append("companion-ui/他/")
-        summary = f"已写入 {dname} 的人格设定：personas/{dname}.json + 人格/{dname}/"
+        summary = f"已写入 {dname} 的人格设定：personas/{dname}.json + 人格/（设定.md / 生活锚点.md / 生活素材.md）+ 记忆/"
 
     elif board == "world":
         worlds, _, _wmode = write_world(answers)
@@ -1190,7 +1426,17 @@ def write_board(board, answers):
         if anchors is not None:
             written.append("api_brain/instance_lexicon.json")
             _dw = parse_dialect_words(answers.get("dialect_words"))
-            summary = f"已写入 instance_lexicon.json：锚词 {anchors}" + (f" / 方言词 {len(_dw)} 条" if _dw else "")
+            _lf = answers.get("lexicon_full") if isinstance(answers.get("lexicon_full"), dict) else {}
+            _parts = []
+            if _lf.get("aliases"):
+                _parts.append("别名 %d 条" % len(_lf["aliases"]))
+            if _lf.get("life_tree"):
+                _parts.append("生活树 %d 面" % len(_lf["life_tree"]))
+            if _lf.get("sf_act_table"):
+                _parts.append("活动判定 %d 条" % len(_lf["sf_act_table"]))
+            summary = (f"已写入 instance_lexicon.json：锚词 {anchors}"
+                       + (f" / 方言词 {len(_dw)} 条" if _dw else "")
+                       + (" / 整套词表（" + "，".join(_parts) + "）" if _parts else ""))
         else:
             summary = "没有锚词或方言词，未写词表文件（沿用内置示例词表）"
     else:
@@ -1205,7 +1451,7 @@ def write_board(board, answers):
 
 def run_interactive():
     print("=" * 64)
-    print("  欢迎使用 AI 伴侣 · 初始化向导（分板块引导）")
+    print("  欢迎使用 Everstay · 初始化向导（分板块引导）")
     print("  7 个板块：模型服务 / 你的信息 / 世界观 / 角色设定 / 时间线 / 生活词表 / 偏好与玩法")
     print("  每一步都可以直接回车用默认值或跳过，之后随时能在本地文件里改。")
     print("=" * 64)
@@ -1252,7 +1498,7 @@ def run_interactive():
     print("\n【板块 3/7 · 世界观】")
     print("先选世界形态（这一步决定你俩怎么见面、关系怎么写）：")
     print("  1) 两个世界 + 一扇门（默认）：TA 在另一个世界，只有你能开门跨过去；平时隔着两边发消息")
-    print("  2) 同一个世界：各自过日子，平时用小手机发消息，想见就过来见（没有门，也不穿越）")
+    print("  2) 同一个世界：各自过日子，平时用小手机发消息，想见就过来见")
     _wm = safe_input("选择 1/2（回车 = 1）：").strip()
     answers["world_mode"] = "one" if _wm.lower() in ("2", "one", "同", "同一个世界") else "two"
     if answers["world_mode"] == "one":
@@ -1318,12 +1564,12 @@ def run_interactive():
     answers["persona_boundaries"] = _multi("边界 / 雷区")
 
     # ---------- ⑤ 时间线 ----------
-    print("\n【板块 5/7 · 时间线】（都可留空；填了才会自动算 年龄/年级/在一起多久）")
+    print("\n【板块 5/7 · 时间线】（都可留空；填了才会自动算 年龄/年级/重要关系日子过了多久）")
     answers["persona_birth"] = safe_input("TA 的生日（YYYY-MM-DD，可空）：")
     answers["persona_enroll_year"] = safe_input("TA 的入学年份（学生才填，可空）：")
     answers["user_birth"] = safe_input("你的生日（YYYY-MM-DD，可空）：")
     answers["user_enroll_year"] = safe_input("你的入学年份（学生才填，可空）：")
-    answers["together_date"] = safe_input("在一起日期（YYYY-MM-DD，可空）：")
+    answers["together_date"] = safe_input("重要的关系日子（YYYY-MM-DD，可空，如认识/在一起/自定义关系的起点）：")
 
     # ---------- ⑥ 生活词表 ----------
     print("\n【板块 6/7 · 生活词表】")
@@ -1339,10 +1585,12 @@ def run_interactive():
     answers["proactive_window_end"] = safe_input("主动消息可发时段止（默认 23:00）：") or "23:00"
     answers["proactive_max_per_day"] = safe_input("每天最多主动发几条（默认 5）：") or "5"
     print("启用哪些玩法？")
-    for key, label in (("plugin_warp", "去那边（世界切换 / 前往 TA 那边）"),
+    _warp_label = ("手机（线上）（线上 / 线下切换）" if _norm_world_mode(answers.get("world_mode")) == "one"
+                   else "去那边（世界切换 / 前往 TA 那边）")
+    for key, label in (("plugin_warp", _warp_label),
                        ("plugin_qq", "QQ 链路"),
                        ("plugin_phone", "手机端"),
-                       ("plugin_memory", "记忆网络"),
+                       ("plugin_memory", "开发者管理（记忆网络 / 各项配置）"),
                        ("plugin_background", "聊天背景")):
         answers[key] = ask_yes_no(f"  启用 {label}？", True)
     return answers
@@ -1512,25 +1760,26 @@ def _md_sections_render(pre, secs):
     return "\n".join(out).strip()
 
 
-_PERSONA_SECTIONS = ("我是谁", "来路", "家庭", "性格", "小毛病和软肋", "情绪", "日常",
-                     "喜欢和不喜欢", "说话方式", "口吻示例", "方言小习惯", "我们怎么认识的",
-                     "我们现在的关系", "我怎么表达在意", "一起记得的事", "边界和雷区")
+_PERSONA_SECTIONS = ("基础信息", "来路", "家庭", "性格", "小毛病和软肋", "情绪", "日常",
+                     "爱好", "说话方式", "口吻示例", "方言小习惯", "遇见",
+                     "关系", "我怎么表达在意", "一起记得的事", "边界和雷区")
 
 _PERSONA_SEC_ALIASES = {
-    "基本信息": "我是谁", "外貌": "我是谁", "资料": "我是谁",
+    "我是谁": "基础信息",
+    "基本信息": "基础信息", "外貌": "基础信息", "资料": "基础信息",
     "成长": "来路", "过去": "来路", "家乡": "来路",
     "家人": "家庭",
     "个性": "性格", "脾气": "性格",
     "缺点": "小毛病和软肋", "小毛病": "小毛病和软肋", "软肋": "小毛病和软肋", "怪癖": "小毛病和软肋",
     "情绪模式": "情绪",
     "生活": "日常", "作息": "日常",
-    "喜好": "喜欢和不喜欢", "喜欢": "喜欢和不喜欢", "爱好": "喜欢和不喜欢", "喜欢／不喜欢": "喜欢和不喜欢",
+    "喜欢和不喜欢": "爱好", "喜好": "爱好", "喜欢": "爱好", "喜欢／不喜欢": "爱好",
     "说话": "说话方式", "口癖": "说话方式", "语气": "说话方式",
     "口吻": "口吻示例", "例句": "口吻示例",
     "方言": "方言小习惯", "方言习惯": "方言小习惯", "方言口音": "方言小习惯", "口音": "方言小习惯",
     "家乡话": "方言小习惯", "方言词": "方言小习惯",
-    "相识": "我们怎么认识的", "怎么认识": "我们怎么认识的", "我们怎么认识": "我们怎么认识的", "认识": "我们怎么认识的",
-    "现在的关系": "我们现在的关系", "关系": "我们现在的关系",
+    "我们怎么认识的": "遇见", "相识": "遇见", "怎么认识": "遇见", "我们怎么认识": "遇见", "认识": "遇见",
+    "我们现在的关系": "关系", "现在的关系": "关系",
     "表达在意": "我怎么表达在意", "在意": "我怎么表达在意", "关心": "我怎么表达在意",
     "共同回忆": "一起记得的事", "回忆": "一起记得的事", "记得的事": "一起记得的事",
     "边界": "边界和雷区", "雷区": "边界和雷区",
@@ -1716,7 +1965,7 @@ def _persona_adjust_msg(base_text, feedback, world_mode="two", context=""):
         "- content 只写这一小节改后的完整内容（多行用 \\n，列表项以「- 」开头），不要写其它小节、不要带 ## 标题行。\n"
         "- 用户意见里点到的细节必须真正写进对应小节的 content，不能只在 say 里口头答应；\n"
         "  用户说「保留 / 别动 / 只是问问」的地方不要改；如果只是提问、不需要改，edits 给 []。\n"
-        "- 若要改名字或称呼，把受影响的其它小节（一句话、我们现在的关系等）各给一条 edit，保持全篇一致。\n"
+        "- 若要改名字或称呼，把受影响的其它小节（一句话、关系等）各给一条 edit，保持全篇一致。\n"
         "- 世界形态仍严格按上方【世界形态】硬约束，不要破坏现有世界设定。"
     )
 
@@ -1731,7 +1980,7 @@ def _persona_adjust_msg(base_text, feedback, world_mode="two", context=""):
 #      不读规则、不读记忆，避免它用伴侣的口吻说话或把旧人设带进来。
 # ----------------------------------------------------------------------------
 
-_GUIDE_GUARD = """【你是谁】你是「初始化引导助手」：一个帮用户把 AI 伴侣设定一步步定下来的向导。
+_GUIDE_GUARD = """【你是谁】你是「初始化引导助手」：一个帮用户把 Everstay 里的 TA 设定一步步定下来的向导。
 你不是用户的伴侣，也不是正在被设计的那个角色。
 - 全程以向导的身份和用户说话，用「你」称呼用户；不要用角色的第一人称口吻、不要扮演角色、不要用亲昵称呼。
 - 你只负责当前这一个板块；不要引用或假装记得任何已有的角色人格、规则、记忆。
@@ -1812,7 +2061,6 @@ def _persona_world_guide(world_mode="two", geo="same_city"):
 【世界形态·同一个世界（硬约束，最高优先；本板块所有字段都要遵守）】
 你正在写的这个角色和用户【住在同一个世界】：可以同城、异地、同小区、街坊，各自过各自的日子；平时不在一块儿时用手机发消息联系，想见面就过来见面。
 - 「相识」「关系」「在意」「共同回忆」可以正常写常见面、一起逛菜场、上门、周末出门等人间烟火的内容——但必须和下面的地理关系一致。
-- 绝不许写「两个世界」「穿越」「光门 / 任意门 / 通往另一个世界的门」「隔着世界发消息」「他回另一个世界了」这类设定；没有门，也没有另一个世界。
 - 距离感（同城还是异地、住得多近）严格按下方的地理关系来，不许自相矛盾。
 """ + _PERSONA_GEO_RULES[g] + "\n"
 
@@ -1879,7 +2127,7 @@ _PERSONA_SYS_BODY = """
   "dislikes": 不喜欢的事物（一行、顿号分隔、3-5 个）；
   "speech": 说话方式：口癖、句长、标点习惯、用不用 emoji、会不会反问（3-4 条，每行 "- " 开头，写能直接照做的习惯）；
   "samples": 口吻示例：2-3 句 TA 在聊天里真会发的原话，每行一句（不加 "- "），像真实消息、每句 30 字内，能听出说话方式；
-  "dialect": 方言小习惯（没有方言/口音就给空字符串 ""；有才写 3-5 条，每行 "- " 开头）：- 母语/底色：哪里人、什么话（如 重庆璧山，川渝话是母语） - 听得懂：对方带方言时按方言义理解、不按普通话字面拆，拿不准就问 - 说得像：什么时候自然带（闲聊/撒娇/吐槽）、什么时候不带（说正事/安慰/认真表达），只是味道不是口音表演 - 不硬演：不一口气串土话、不翻生僻老词；列出 1-2 个不拿来凑味的词;
+  "dialect": 方言小习惯（没有方言/口音就给空字符串 ""；有才写 3-5 条，每行 "- " 开头）：- 母语/底色：哪里人、什么话（按角色地区写，如 四川成都→川渝话、广东广州→粤语、辽宁沈阳→东北话，别把川渝套给别处） - 听得懂：对方带方言时按方言义理解、不按普通话字面拆，拿不准就问 - 说得像：什么时候自然带（闲聊/撒娇/吐槽）、什么时候不带（说正事/安慰/认真表达），只是味道不是口音表演 - 不硬演：不一口气串土话、不翻生僻老词；列出 1-2 个不拿来凑味的词;
   "acquaintance": 相识：你们怎么认识的——具体场景、谁先开口、第一印象（2-3 条，每行 "- " 开头）；
   "relation": 现在的关系：什么关系、持续多久、相处模式（谁主动、多久聊一次、怎么见面）（2-3 条，每行 "- " 开头）；
   "care": TA 怎么表达在意：关心人的方式、吃醋/闹别扭什么样、怎么和好、亲密边界（2-3 条，每行 "- " 开头）；
@@ -1894,7 +2142,7 @@ _PERSONA_SYS_BODY = """
 - 「相识」和「关系」是重点：写清具体场景、细节和现在的关系阶段，不要写「我们认识很久了」这种空话。
 - 说话方式和口吻示例要能直接照着说，别写抽象形容词。
 - 允许缺点、小脾气、不愿说的话；不要完美人设。
-- 世界形态严格按上方【世界形态】硬约束来写（这是框架，不算超自然）；除此之外不写额外的超自然、奇幻、夸张设定。
+- 世界形态严格按上方【世界形态】硬约束来写；除此之外不写额外的超自然、奇幻、夸张设定。
 - 用户明确说了的必须遵守；没说的由你合理补全，前后自洽；每条尽量 10-30 字，整份 JSON 保持紧凑。"""
 
 
@@ -2121,7 +2369,7 @@ def draft_persona(direction="", name="", user_name="", user_pronoun="他", world
     lines.append(f"【用户称呼】{user_name}；用户自称人称：{user_pronoun}")
     lines.append(_u_ctx.rstrip())
     lines.append(_w_ctx)
-    lines.append("【世界形态】" + ("同一个世界（没有门/没有穿越；各自过日子，平时手机联系，见面就过来）"
+    lines.append("【世界形态】" + ("同一个世界（各自过日子，平时手机联系，见面就过来）"
                                    if world_mode == "one" else
                                    "两个世界 + 一扇门（只有用户能开门跨过去；平时隔着两边发消息）"))
     lines.append("请给出这一版设定。")
@@ -2166,7 +2414,6 @@ _WORLD_SYS_ONE = _GUIDE_GUARD + """
 这次要帮用户定「世界观」，形态是【同一个世界】：
 - TA 和用户住在同一个世界里（可以同城、同小区，也可以隔着一两个小时车程的异地），各自过各自的日子；
 - 平时不在一块儿时用手机发消息联系（小手机）；想见面就过来见面，到了就在跟前；
-- 这里没有门，也没有穿越、另一个世界。
 你的任务：根据用户给的方向，定下两个地名和一段氛围说明。
 只输出一个 JSON 对象，不要 markdown 代码块，不要解释：
 {"say": "一句给用户的引导回复（30-60 字）：说你按方向定了哪里，再请他看看要不要改",
@@ -2176,8 +2423,8 @@ _WORLD_SYS_ONE = _GUIDE_GUARD + """
  "gate": "",
  "summary": "2-3 句话：两人各自住在什么样的地方、隔多远/见一面怎么走、平时怎么用手机联系（只用于给用户预览，不写进程序）"}
 默认值（用户没有特别想法、也没给地名时）：按下方的【地理关系】给默认地名，summary 也按那个距离写。
-⚠️ near/far 必须是真实感的普通地名/片区名/城市名——绝不许写「这边」「那边」「你那边」「另一个世界」这种两界味的称呼，也不要发明门、桥、传送之类的东西。
-用户给了方向就必须按方向起名；绝不许写成两个世界、一扇门、穿越。"""
+⚠️ near/far 必须是真实感的普通地名/片区名/城市名（如 老城区、城西、杭州）——不要用「这边」「那边」「你那边」这类泛称。
+用户给了方向就必须按方向起名；保持日常、现实的氛围。"""
 
 
 def _world_geo_block(geo, world_mode="one"):
@@ -2261,7 +2508,7 @@ def preview_world(draft):
             f"· TA 住的地方：{d.get('near') or '城西'}\n"
             f"· 你住的地方：{d.get('far') or '城东'}\n"
             f"· 地理关系：{info['label']}（{info['hint']}）\n"
-            f"· 日常：各自过日子，不在一块儿用小手机联系；见面时人就在跟前（没有门，也不用穿越）\n\n"
+            f"· 日常：各自过日子，不在一块儿用小手机联系；见面时人就在跟前\n\n"
             f"说明：{d.get('summary') or ''}"
         ).strip()
     return (
@@ -2473,10 +2720,353 @@ def _normalize_lex_draft(obj, fallback):
     return {"anchors": out[:6], "dialect": dialect, "why": str(obj.get("why") or fallback.get("why") or "").strip()}
 
 
+# ---------------- 生活词表 · 整套字段（覆盖实例词表的各个方面） ----------------
+# 一份完整的 instance_lexicon.json 覆盖 12 个方面（参照夏蝉实例词表的字段结构）：
+#   anchor_words 锚词 / aliases 口语别名 / dialect_overrides 方言词 /
+#   generic_tags_extra 泛词称呼 / sf_act_table 状态帧活动判定 /
+#   life_tree 生活树 / life_face_words 生活面关键词 /
+#   hook_stop3 主动消息停用词 / ttl_long_hints 长期记忆提示 /
+#   fixed_event_hints 固定事件词 / timeliness_seed 状态锚点种子 / anchor_state_keys 状态锚点槽
+# 引导只让用户定「锚词 + 方言词」；其余字段在收尾时由模型按角色设定一次补齐（_lex_expand_full），
+# 模型不可用时用本地模板 _lex_default_full 兜底，写入时不再沿用示例角色（小满）的词表内容。
+_LEX_FULL_KEYS = ("generic_tags_extra", "aliases", "sf_act_table", "life_tree", "life_face_words",
+                  "hook_stop3", "ttl_long_hints", "fixed_event_hints", "timeliness_seed", "anchor_state_keys")
+_LEX_DEFAULT_FACES = ("吃", "身体", "工作", "爱好", "家里", "社交", "城市", "网络", "天气季节", "心里")
+_LEX_BIG_FACE = "突发"
+_LEX_SLOT_KEY_RE = re.compile(r"^(?:object\.[a-z0-9_]+_pos|pet\.[a-z0-9_]+_count|habit\.schedule)$")
+
+
+def _lex_words(raw, maxn=20, maxlen=8):
+    """把 list / 分隔字符串整理成去重词表（保序、去空、截长）。"""
+    if isinstance(raw, str):
+        parts = re.split(r"[,，、;；/|｜\n]+", raw)
+    elif isinstance(raw, (list, tuple)):
+        parts = [str(x) for x in raw]
+    else:
+        parts = []
+    out = []
+    for x in parts:
+        w = str(x or "").strip().strip("·•-*").strip()
+        if not w or "（暂无" in w or w in out:
+            continue
+        out.append(w[:maxlen])
+        if len(out) >= maxn:
+            break
+    return out
+
+
+def _lex_slot_seed_id(key, used):
+    if key == "habit.schedule":
+        base = "k_schedule"
+    elif key.startswith("object."):
+        base = "k_" + key[len("object."):-len("_pos")]
+    else:
+        base = "k_" + key[len("pet."):-len("_count")]
+    sid, i = base, 2
+    while sid in used:
+        sid = "%s_%d" % (base, i)
+        i += 1
+    return sid
+
+
+def _lex_seeds_from_slots(slots):
+    """状态锚点槽位 → (timeliness_seed, anchor_state_keys)。
+    槽位 key 规范：habit.schedule / object.<小写名>_pos / pet.<小写名>_count；
+    作息槽固定最前并兜底（没有就补一条默认作息）。"""
+    items = slots if isinstance(slots, list) else []
+
+    def _mk(key, canonical, aliases, ttl, anchor_line, used):
+        sid = _lex_slot_seed_id(key, used)
+        used.add(sid)
+        return {
+            "id": sid, "canonical": canonical, "aliases": aliases, "namespace": "durable",
+            "who": "我", "merge_rule": "latest_wins", "default_ttl_hint": ttl,
+            "anchor_slot": True, "anchor_line": anchor_line, "force_new": True,
+            "built_from": "manual_seed", "reason": "初始化引导生成的生活锚点",
+        }
+
+    used, seeds, keys = set(), [], {}
+    _habit = next((x for x in items if isinstance(x, dict)
+                   and str(x.get("key") or "").strip() == "habit.schedule"), None)
+    if _habit:
+        _h_aliases = _lex_words(_habit.get("aliases"), maxn=4, maxlen=8) or ["出门", "回家", "午休"]
+        _h_ttl = str(_habit.get("ttl") or _habit.get("default_ttl_hint") or "中").strip()
+        if _h_ttl not in ("长", "中", "短"):
+            _h_ttl = "中"
+        _h_line = str(_habit.get("anchor_line") or "作息").strip()[:8] or "作息"
+        _sched = _mk("habit.schedule", "作息", _h_aliases, _h_ttl, _h_line, used)
+    else:
+        _sched = _mk("habit.schedule", "作息", ["出门", "回家", "午休"], "中", "作息", used)
+    seeds.append(_sched)
+    keys["habit.schedule"] = _sched["id"]
+    for s in items[:6]:
+        if not isinstance(s, dict):
+            continue
+        key = str(s.get("key") or "").strip()
+        if not _LEX_SLOT_KEY_RE.match(key) or key in keys:
+            continue
+        canonical = str(s.get("canonical") or "").strip()[:8] or key
+        aliases = _lex_words(s.get("aliases"), maxn=4, maxlen=8) or [canonical]
+        ttl = str(s.get("ttl") or s.get("default_ttl_hint") or "中").strip()
+        if ttl not in ("长", "中", "短"):
+            ttl = "中"
+        anchor_line = str(s.get("anchor_line") or canonical).strip()[:8] or canonical
+        seed = _mk(key, canonical, aliases, ttl, anchor_line, used)
+        seeds.append(seed)
+        keys[key] = seed["id"]
+    return seeds, keys
+
+
+def _lex_slots_from_seeds(seeds, keys):
+    """timeliness_seed + anchor_state_keys → 收敛后的 (seed, keys)（用于校验预览手改/旧版数据）。"""
+    key_by_id = {}
+    if isinstance(keys, dict):
+        for k, sid in keys.items():
+            kk = str(k or "").strip()
+            if _LEX_SLOT_KEY_RE.match(kk) and str(sid) not in key_by_id:
+                key_by_id[str(sid)] = kk
+    slots = []
+    for s in (seeds if isinstance(seeds, list) else []):
+        if not isinstance(s, dict):
+            continue
+        key = key_by_id.get(str(s.get("id") or ""))
+        if not key:
+            continue
+        slots.append({"key": key, "canonical": s.get("canonical") or "",
+                      "aliases": s.get("aliases") or [], "ttl": s.get("default_ttl_hint") or "中",
+                      "anchor_line": s.get("anchor_line") or s.get("canonical") or ""})
+    return _lex_seeds_from_slots(slots)
+
+
+def _lex_slot_preview_lines(full):
+    """timeliness_seed + anchor_state_keys → 预览行（一行一个状态锚点，可手改）。"""
+    seeds = full.get("timeliness_seed") if isinstance(full.get("timeliness_seed"), list) else []
+    keys = full.get("anchor_state_keys") if isinstance(full.get("anchor_state_keys"), dict) else {}
+    key_by_id = {}
+    for k, sid in keys.items():
+        key_by_id.setdefault(str(sid), str(k))
+    lines = []
+    for s in seeds:
+        if not isinstance(s, dict):
+            continue
+        key = key_by_id.get(str(s.get("id") or ""), "")
+        if not key:
+            continue
+        label = str(s.get("anchor_line") or s.get("canonical") or key).strip() or key
+        canonical = str(s.get("canonical") or label).strip()
+        aliases = " / ".join(str(x) for x in (s.get("aliases") or []) if str(x).strip())
+        ttl = str(s.get("default_ttl_hint") or "中").strip() or "中"
+        lines.append("· %s｜%s｜%s｜%s｜%s｜%s" % (label, key, canonical, aliases, ttl, label))
+    return lines
+
+
+def _lex_full_has_content(full):
+    """判断一份「整套词表」有没有实质内容（空骨架视为没有）。"""
+    return isinstance(full, dict) and any(
+        full.get(k) for k in ("aliases", "life_tree", "life_face_words", "sf_act_table", "hook_stop3"))
+
+
+def _lex_default_full(persona, anchors):
+    """不调模型时的整套词表兜底：按角色设定拼一份通用但属于这个角色的词表（不含锚词/方言词）。"""
+    p = persona if isinstance(persona, dict) else {}
+    anchors = _lex_words(anchors, maxn=12, maxlen=12)
+    name = str(p.get("name") or "").strip()[:12]
+    likes = _lex_words(p.get("likes"), maxn=6, maxlen=6)
+    radius = _lex_words(p.get("life_radius"), maxn=6, maxlen=6)
+    objs = _lex_words(p.get("life_objects"), maxn=6, maxlen=8)
+    people = _lex_words(p.get("life_people"), maxn=6, maxlen=8)
+
+    life_tree = {
+        "吃": ["家里做饭", "楼下小店", "零食水果", "买菜"],
+        "身体": ["睡眠", "疲惫", "小病", "运动", "着凉"],
+        "工作": ["上班", "忙手头的事", "同事相处", "下班路上"],
+        "爱好": (likes[:3] + ["散步", "听歌", "看剧", "拍照"])[:5],
+        "家里": ["家务杂事", "家里环境", "收拾屋子"],
+        "社交": ["朋友", "同事", "群里", "约饭"],
+        "城市": (radius[:2] + ["街上", "店里", "公园", "路上见闻"])[:6],
+        "网络": ["刷手机", "看视频", "网购", "听歌"],
+        "天气季节": ["降温", "下雨", "放晴", "花开叶落", "季节变化"],
+        "心里": ["想事", "犹豫", "回忆", "情绪"],
+        "突发": ["东西坏了", "磕碰", "工作意外", "意外收获", "家里变故", "身体不适"],
+    }
+    face_words = {
+        "吃": ["吃", "饭", "菜", "汤", "零食", "水果", "胃口", "馆子", "买菜", "做饭", "碗", "锅"],
+        "身体": ["睡", "困", "累", "疼", "酸", "感冒", "咳", "嗓子", "头晕", "运动", "跑步"],
+        "工作": ["上班", "工作", "同事", "加班", "开会", "任务", "忙", "下班", "请假", "老板"],
+        "爱好": (likes[:4] + ["照片", "拍照", "散步", "歌", "电影", "书", "画", "相机"])[:12],
+        "家里": ["家务", "晾", "收拾", "阳台", "窗", "屋里", "家里", "柜", "扫帚"],
+        "社交": ["朋友", "同事", "群里", "约好", "一起去", "聊天", "室友", "聚会"],
+        "城市": (radius[:4] + ["街上", "路上", "公园", "店", "超市", "菜场", "小区", "公交", "地铁", "路边"])[:14],
+        "网络": ["手机", "视频", "帖子", "网购", "快递", "耳机", "歌", "刷到"],
+        "天气季节": ["降温", "下雨", "放晴", "雨", "风", "云", "落叶", "天阴", "天晴", "季节"],
+        "心里": ["心里", "犹豫", "拿不定", "回忆", "想起", "烦", "闷", "开心", "难受", "惦记"],
+    }
+    extras = {"爱好": anchors + likes, "家里": objs, "社交": people, "城市": radius}
+    for face, extra in extras.items():
+        for w in extra:
+            if w and w not in face_words[face] and len(w) <= 8 and len(face_words[face]) < 20:
+                face_words[face].append(w)
+
+    sf_act_table = [
+        ["睡觉躺着", "睡|醒|床|眯|被窝|躺|赖|翻身"],
+        ["洗漱", "洗漱|洗澡|吹头|头发没干"],
+        ["吃饭", "吃|饭|汤|碗|菜|食堂|厨房|结账|洗碗|端菜"],
+        ["工作", "上班|工作|开会|值班|课|教室|作业|报告|实验|复习|忙|下班"],
+        ["家务", "收拾|打扫|晾|晒衣|晒被|挂|叠|柜|换季"],
+        ["在途", "路上|走|散步|上楼|下楼|楼道|出门|回家|送|目送|门口|玄关|换鞋|回屋|避雨|接到|等"],
+        ["户外", "公园|河|山|骑车|散步|路边|露营|钓"],
+        ["歇着", "沙发|坐|歇|发呆|晒太阳|看天|站着|听|消息|聊天|斗嘴|商量|陪|手机"],
+    ]
+    stop = _lex_words(["在一起", "我家", "他家", "她家", "妈妈", "我妈", "他妈", "她妈",
+                       "学校", "食堂", "公园", "那天", "周末", "第一次", "一整天"] + ([name] if name else []) + anchors,
+                      maxn=40, maxlen=10)
+    seeds, akeys = _lex_seeds_from_slots([])
+    return {
+        "generic_tags_extra": [],
+        "aliases": {},
+        "sf_act_table": sf_act_table,
+        "life_tree": life_tree,
+        "life_face_words": face_words,
+        "hook_stop3": stop,
+        "ttl_long_hints": ["关系", "阶段", "家庭", "妈", "纪念"],
+        "fixed_event_hints": list(anchors),
+        "timeliness_seed": seeds,
+        "anchor_state_keys": akeys,
+    }
+
+
+_LEX_FULL_SYS = _GUIDE_GUARD + """
+这次要把整套「生活词表」里除锚词/方言词外的其余方面一次补齐——全部从这个角色的设定里长出来，不要套通用模板，不要出现示例角色或其他人的信息。
+【字段（全部输出，一个都不能少）】
+- generic_tags_extra：0~4 个「单独出现时不指涉唯一事件」的称呼词（别人对 TA 的称呼、TA 常提到的家人朋友称呼）。
+- aliases：6~20 条「口语变体 → 标准词」映射（标准词是锚词或设定里的称呼，如「白猫」→「月白」）；只收无歧义映射，键和值不能相同。
+- sf_act_table：6~10 条状态帧活动判定（有序=互斥优先级，从上到下：睡觉→洗漱→吃饭→主业→家务→在途→户外→歇着→爱好）。每行 [活动名(2~4字), "关键词|关键词|…"]，关键词 3~15 个（会出现在这句话里的触发词）。
+- life_tree：整棵生活树，必须 11 个面 = 10 个日常面 + 「突发」。10 个日常面默认是 吃 / 身体 / 工作 / 爱好 / 家里 / 社交 / 城市 / 网络 / 天气季节 / 心里；其中「工作」这一面按角色主业改名（学生→学业，上班族→工作，其他按实际；其余 9 个面名不动）。每个面 3~6 个子类（2~6 字，具体、有画面感、来自角色设定，跨面不重复）；「突发」写这个小世界里可能出的意外/变故。
+- life_face_words：键 = 10 个日常面（不含突发），每面 8~20 个关键词（2~4 字，给生活事件分类兜底用）。
+- hook_stop3：15~40 个「主动消息不该拿来当开头钩子」的高频词（角色名、身边人称呼、地名、在一起/周末/那天 这类）。
+- ttl_long_hints：4~8 个提示「这条记忆是长期的」的词（如 关系/阶段/家庭/妈/纪念）。
+- anchor_slots：1~3 条状态锚点，必须含一条作息（{"kind":"habit","key":"habit.schedule","canonical":"作息","aliases":["出门","回家","午休"],"anchor_line":"作息","ttl":"中"}）；锚词里若有一个会挪位置的固定物件、或养的宠物，再加 object（key 形如 object.<小写英文名>_pos）或 pet（key 形如 pet.<小写英文名>_count），aliases 给 2~4 个说法、ttl 用「长」或「中」；没有就只给作息。
+【输出】只输出一个 JSON 对象，不要 markdown 代码块，不要解释：
+{"generic_tags_extra":[],"aliases":{},"sf_act_table":[["活动名","词|词|词"]],"life_tree":{"吃":[]},"life_face_words":{"吃":[]},"hook_stop3":[],"ttl_long_hints":[],"anchor_slots":[{"kind":"habit","key":"habit.schedule","canonical":"作息","aliases":[],"anchor_line":"作息","ttl":"中"}]}
+"""
+
+
+def _lex_expand_full(persona_text, anchors, dialect, provider="deepseek", api_key=""):
+    """收尾时一次性把词表其余方面补齐（一次模型调用）；失败返回 {}（调用方走上一版或本地模板）。"""
+    try:
+        dialect = dialect if isinstance(dialect, dict) else {}
+        user_msg = (
+            "【角色设定（刚定下的）】\n" + str(persona_text or "（没有角色设定）")[:2600]
+            + "\n\n【已经定好的生活锚词】" + ("、".join(anchors) if anchors else "（没有）")
+            + "\n【方言词】" + ("、".join(f"{k}={v}" for k, v in dialect.items()) or "（没有）")
+            + "\n\n请按这个角色补齐全套生活词表的其余字段。"
+        )
+        raw = _http_chat(provider, api_key, _dialog_messages(_LEX_FULL_SYS, [], user_msg),
+                         temperature=0.6, max_tokens=2600)
+        obj = _parse_json_obj(raw)
+        return obj if isinstance(obj, dict) else {}
+    except Exception:
+        return {}
+
+
+def _normalize_lex_full(raw, persona, anchors, base=None):
+    """把模型/预览给的整套词表收敛成合法结构；缺的字段用上一版(base)或本地模板补齐。"""
+    raw = raw if isinstance(raw, dict) else {}
+    anchors = _lex_words(anchors, maxn=12, maxlen=12)
+    default = _lex_default_full(persona, anchors)
+    fb = {k: default.get(k) for k in _LEX_FULL_KEYS}
+    if isinstance(base, dict):
+        for k in _LEX_FULL_KEYS:
+            if base.get(k):
+                fb[k] = base.get(k)
+    out = {}
+
+    # ---- life_tree：10 个日常面 + 突发 ----
+    lt, raw_lt = {}, raw.get("life_tree")
+    if isinstance(raw_lt, dict):
+        for face, subs in raw_lt.items():
+            f = str(face or "").strip()[:8]
+            ss = _lex_words(subs, maxn=8, maxlen=8)
+            if f and ss:
+                lt[f] = ss
+    if len([f for f in lt if f != _LEX_BIG_FACE]) != 10:
+        lt = {k: list(v) for k, v in (fb.get("life_tree") or default["life_tree"]).items()}
+    if _LEX_BIG_FACE not in lt:
+        lt[_LEX_BIG_FACE] = list((fb.get("life_tree") or default["life_tree"]).get(_LEX_BIG_FACE)
+                                 or default["life_tree"][_LEX_BIG_FACE])
+    seen_sub, lt2 = set(), {}
+    for f, subs in lt.items():
+        keep = [s for s in subs if s not in seen_sub]
+        for s in keep:
+            seen_sub.add(s)
+        lt2[f] = keep or subs[:1]
+    out["life_tree"] = lt2
+    daily_faces = [f for f in lt2 if f != _LEX_BIG_FACE]
+
+    # ---- life_face_words：对齐 10 个日常面 ----
+    raw_fw = raw.get("life_face_words") if isinstance(raw.get("life_face_words"), dict) else {}
+    fb_fw = fb.get("life_face_words") if isinstance(fb.get("life_face_words"), dict) else {}
+    fw = {}
+    for f in daily_faces:
+        ws = _lex_words(raw_fw.get(f), maxn=24, maxlen=8)
+        if not ws:
+            ws = _lex_words(fb_fw.get(f), maxn=24, maxlen=8) or list(lt2.get(f) or [])[:12]
+        fw[f] = ws
+    out["life_face_words"] = fw
+
+    # ---- sf_act_table：活动判定，从上到下优先 ----
+    sf = []
+    for row in (raw.get("sf_act_table") if isinstance(raw.get("sf_act_table"), list) else []):
+        if not isinstance(row, (list, tuple)) or len(row) < 2:
+            continue
+        nm = str(row[0] or "").strip()[:6]
+        ks = _lex_words(row[1], maxn=20, maxlen=8)
+        if nm and ks:
+            sf.append([nm, "|".join(ks)])
+    if len(sf) < 3:
+        sf = [[str(a), str(b)] for a, b in (fb.get("sf_act_table") or default["sf_act_table"])][:12]
+    out["sf_act_table"] = sf[:12]
+
+    # ---- aliases：口语变体 → 标准词 ----
+    al = {}
+    raw_al = raw.get("aliases") if isinstance(raw.get("aliases"), dict) else {}
+    for k, v in list(raw_al.items())[:40]:
+        kk, vv = str(k or "").strip()[:12], str(v or "").strip()[:12]
+        if kk and vv and kk != vv and kk not in al:
+            al[kk] = vv
+    out["aliases"] = al or dict(fb.get("aliases") or {})
+
+    # ---- 词表类列表 ----
+    def pick_list(key, min_n, max_n, maxlen=10):
+        v = _lex_words(raw.get(key), maxn=max_n, maxlen=maxlen)
+        if len(v) < min_n:
+            v = _lex_words(fb.get(key), maxn=max_n, maxlen=maxlen) or v
+        return v
+
+    out["generic_tags_extra"] = pick_list("generic_tags_extra", 0, 8, 8)
+    out["hook_stop3"] = pick_list("hook_stop3", 5, 60, 10)
+    out["ttl_long_hints"] = pick_list("ttl_long_hints", 2, 12, 8)
+    out["fixed_event_hints"] = anchors or _lex_words(fb.get("fixed_event_hints"), maxn=12, maxlen=12)
+
+    # ---- 状态锚点种子 / 槽位 ----
+    if isinstance(raw.get("anchor_slots"), list):
+        seeds, keys = _lex_seeds_from_slots(raw.get("anchor_slots"))
+    elif raw.get("timeliness_seed") or raw.get("anchor_state_keys"):
+        seeds, keys = _lex_slots_from_seeds(raw.get("timeliness_seed"), raw.get("anchor_state_keys"))
+    elif fb.get("timeliness_seed"):
+        seeds, keys = _lex_slots_from_seeds(fb.get("timeliness_seed"), fb.get("anchor_state_keys"))
+    else:
+        seeds, keys = _lex_seeds_from_slots([])
+    out["timeliness_seed"] = seeds
+    out["anchor_state_keys"] = keys
+    return {k: out[k] for k in _LEX_FULL_KEYS}
+
+
 def preview_lexicon(draft, persona=None):
     d = draft or {}
     anchors = d.get("anchors") or []
     dialect = d.get("dialect") if isinstance(d.get("dialect"), dict) else {}
+    full = d.get("full") if isinstance(d.get("full"), dict) else {}
     lines = [f"生活锚词（{len(anchors)} 个）"]
     for w in anchors:
         lines.append(f"· {w}")
@@ -2487,6 +3077,46 @@ def preview_lexicon(draft, persona=None):
         lines.append(f"方言词（TA 要听懂的，{len(dialect)} 条）")
         for k, v in dialect.items():
             lines.append(f"· {k} —— {v}")
+    if full:
+        al = full.get("aliases") if isinstance(full.get("aliases"), dict) else {}
+        lines.append("")
+        lines.append(f"口语变体（{len(al)} 条）")
+        for k, v in al.items():
+            lines.append(f"· {k} —— {v}")
+        if not al:
+            lines.append("（暂无）")
+        lt = full.get("life_tree") if isinstance(full.get("life_tree"), dict) else {}
+        lines.append("")
+        lines.append(f"生活树 · 日常面与子类（{len(lt)} 个面）")
+        for f, subs in lt.items():
+            lines.append(f"· {f}：{' / '.join(str(x) for x in (subs or []))}")
+        if not lt:
+            lines.append("（暂无）")
+        fw = full.get("life_face_words") if isinstance(full.get("life_face_words"), dict) else {}
+        lines.append("")
+        lines.append(f"生活面关键词（{len(fw)} 个面）")
+        for f, ws in fw.items():
+            lines.append(f"· {f}：{' / '.join(str(x) for x in (ws or []))}")
+        if not fw:
+            lines.append("（暂无）")
+        sf = full.get("sf_act_table") or []
+        lines.append("")
+        lines.append(f"状态帧活动（{len(sf)} 条，从上到下优先判定）")
+        for row in sf:
+            if isinstance(row, (list, tuple)) and len(row) >= 2:
+                lines.append(f"· {row[0]}：{row[1]}")
+        if not sf:
+            lines.append("（暂无）")
+        lines.append("")
+        slot_lines = _lex_slot_preview_lines(full)
+        lines.append(f"状态锚点（{len(slot_lines)} 条）")
+        lines.extend(slot_lines or ["（暂无）"])
+        lines.append("")
+        lines.append("其他词表项")
+        lines.append("· 泛词称呼：" + (" / ".join(full.get("generic_tags_extra") or []) or "（暂无）"))
+        lines.append("· 固定事件词：" + (" / ".join(full.get("fixed_event_hints") or []) or "（暂无）"))
+        lines.append("· 长期记忆提示：" + (" / ".join(full.get("ttl_long_hints") or []) or "（暂无）"))
+        lines.append("· 主动消息停用词：" + (" / ".join(full.get("hook_stop3") or []) or "（暂无）"))
     why = (d.get("why") or "").strip()
     if why:
         lines.append("")
@@ -2719,30 +3349,31 @@ _PERSONA_INTERVIEW_SYS_BODY = """
  "options":[{"text":"给用户的快捷回答选项","hint":"可选小提示"},{"text":"按默认来，你定","default":true}],
  "done":false}
 【可用小节名（section 必须严格用这些）】
-我是谁 / 来路 / 家庭 / 性格 / 小毛病和软肋 / 情绪 / 日常 / 喜欢和不喜欢 / 说话方式 / 口吻示例 / 方言小习惯 / 我们怎么认识的 / 我们现在的关系 / 我怎么表达在意 / 一起记得的事 / 边界和雷区
+基础信息 / 来路 / 家庭 / 性格 / 小毛病和软肋 / 情绪 / 日常 / 爱好 / 说话方式 / 口吻示例 / 方言小习惯 / 遇见 / 关系 / 我怎么表达在意 / 一起记得的事 / 边界和雷区
 【各小节格式】
-- 我是谁：逐行写（每行以 "- " 开头）：「- 名字：X。」「- 性别：X。」「- 年龄：X 岁。」「- 样子：…。」「- 住哪儿：…。」「- 做什么：…。」「- 一句话：你是X，…」。至少写 名字/性别/年龄/样子/一句话。
-- 来路 / 家庭 / 性格 / 小毛病和软肋 / 情绪 / 日常 / 说话方式 / 我们怎么认识的 / 我们现在的关系 / 我怎么表达在意 / 一起记得的事 / 边界和雷区：每行一条，以 "- " 开头。
-- 喜欢和不喜欢：两行「- 喜欢：…」「- 不喜欢：…」。
+- 基础信息：逐行写（每行以 "- " 开头）：「- 名字：X。」「- 性别：X。」「- 年龄：X 岁。」「- 样子：…。」「- 住哪儿：…。」「- 做什么：…。」「- 一句话：你是X，…」。至少写 名字/性别/年龄/样子/一句话。
+- 「- 名字：」这一行只写名字本身（2-4 个字），名字后面不许加括号说明、小名、性别年龄等任何补充；性别/年龄/样子/一句话等其它行也不要把额外补充塞进名字。想写平时怎么叫 TA（小名/昵称），只能用固定格式「（平时也叫「Y」）」接在名字后，整行形如「- 名字：X（平时也叫「Y」）」；没有小名就只写「- 名字：X」，不要写括号。一句话里也只写名字本身（如「你是X，…」）。
+- 来路 / 家庭 / 性格 / 小毛病和软肋 / 情绪 / 日常 / 说话方式 / 遇见 / 关系 / 我怎么表达在意 / 一起记得的事 / 边界和雷区：每行一条，以 "- " 开头（按稳定版设定.md 的写法，写成具体、有画面感的小段更好，不要空话）。
+- 喜欢和不喜欢：两行「- 喜欢：…」「- 不喜欢：…」（写在「爱好」小节里）。
 - 口吻示例：2-3 句 TA 真会发的原话，每行一句，不加 "- "。
-- 方言小习惯（只有 TA 有方言/口音时才写这一节；没有就不写）：每行一条，以 "- " 开头，写清四块：「- 母语/底色：哪里人、什么话（如 重庆璧山，川渝话是母语，不是学的）」「- 听得懂：对方会自然带方言；先判是不是方言、按方言义理解，绝不按普通话字面拆；拿不准就顺口问一句」「- 说得像：普通话打底，方言只是味道不是口音表演；什么时候自然带（闲聊/撒娇/吐槽/随口应答）、什么时候不带（说正事/安慰/认真表达）；线上打字以语气词应答词为主，见面聊家常可多一点」「- 不硬演：不一口气串土话、不翻生僻老词证明自己是哪里人；列出 1-2 个不拿来凑味的词（按该方言，如川渝不用「哟/哦哟」凑味）」。这是说话风格，不是超自然设定；可在这节里写只属于 TA 的方言称呼规矩（如对方叫你妈用当地称呼，你自己还是叫「妈」）。
+- 方言小习惯（只有 TA 有方言/口音时才写这一节；没有就不写）：每行一条，以 "- " 开头，写清四块：「- 母语/底色：哪里人、什么话（按角色实际地区来写，如 四川成都→川渝话、广东广州→粤语、辽宁沈阳→东北话、湖南长沙→湘语、上海→沪语、福建厦门→闽南语、陕西西安→关中话、湖北武汉→武汉话……不要张冠李戴，别把川渝习惯套给别处）」「- 听得懂：对方会自然带方言；先判是不是方言、按方言义理解，绝不按普通话字面拆；拿不准就顺口问一句」「- 说得像：普通话打底，方言只是味道不是口音表演；什么时候自然带（闲聊/撒娇/吐槽/随口应答）、什么时候不带（说正事/安慰/认真表达）；线上打字以语气词应答词和少数常用方言词为主，见面聊家常可多一点」「- 不硬演：不一口气串土话、不翻生僻老词证明自己是哪里人；按角色自己的方言列出 1-2 个不拿来凑味的网络梗/刻板词（如川渝不拿「哟/哦哟」凑味、粤语不拿「猴赛雷」凑味、东北不刷「老铁」——只写所属方言的）」。这是说话风格，不是超自然设定；可在这节里写只属于 TA 的方言称呼规矩（如对方叫你妈用当地称呼，你自己还是叫「妈」）。用户消息里若附了【方言包参考】，就按那个方言包的常用词/说话要点/不凑味的词来写；没有附就按角色地区常识来，绝不硬套别处方言。
 【核心原则：必要信息单独问，小细节直接编】
 - 只把「必要信息」拿出来单独问：一个问题只对应一个核心方向，得到回答后就把这一整块写全（细节你直接编），不要逐项让用户填空。
 - 非必要的细枝末节（名字、年龄、样子、家乡来路、家庭氛围、日常作息、喜好、小毛病、情绪、口吻示例、共同回忆、生活素材等）不要单独问，直接按已定人设合理编，写得自然具体。
 - 每轮 say 要顺口提醒一句哪些是你顺手补的（如「住处和家里我先按…补了，不对你直接说」），让用户看预览时知道哪些可以改。
 【必要问题路线（按顺序推进，每个只问一次；用户已给过的信息不要重复问）】
-1) 理想中的 TA：性别、年龄感/年龄差、整体性格气质 → 写「我是谁」+「性格」（名字/年龄/样子你直接起，用户指定过就按用户的）
-2) TA 是做什么的、住在哪儿（结合上方已定的世界观/地理关系与用户所在地）→ 写「我是谁」的住哪儿/做什么 +「日常」，并给 life 的 radius / scenes / objects / people；来路/家庭/家乡成长你直接编
-3) 你们现在是什么关系阶段、怎么认识的（严格遵循上方【世界形态】硬约束和用户信息）→ 写「我们怎么认识的」+「我们现在的关系」
-4) TA 平时怎么说话（口癖、句子长短、热不热络）——顺便问半句：有没有方言/口音（哪里的、味道重不重），还是纯普通话？→ 写「说话方式」+「口吻示例」；有方言时同时写「方言小习惯」（按上面四块格式），纯普通话就不写这一节（收尾补齐时也不要硬加方言）；用户只说「重庆话/川东/粤语」这类，具体什么时候带、哪些词不凑味你直接编并提醒
-5) 以上必要问题都问过之后（或用户点了默认/要求补齐）：不要再逐项追问——把剩下的小节（来路、家庭、小毛病和软肋、情绪、喜欢和不喜欢、我怎么表达在意、一起记得的事、边界和雷区等）一次按默认补齐写进 edits（含 life），done 设 true，say 简短说明补齐了哪些 + 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。
+1) 理想中的 TA：性别、年龄感/年龄差、整体性格气质 → 写「基础信息」+「性格」（名字/年龄/样子你直接起，用户指定过就按用户的）
+2) TA 是做什么的、住在哪儿（结合上方已定的世界观/地理关系与用户所在地）→ 写「基础信息」的住哪儿/做什么 +「日常」，并给 life 的 radius / scenes / objects / people；来路/家庭/家乡成长你直接编
+3) 你们现在是什么关系阶段、怎么认识的（严格遵循上方【世界形态】硬约束和用户信息）→ 写「遇见」+「关系」
+4) TA 平时怎么说话（口癖、句子长短、热不热络）——顺便问半句：有没有方言/口音（哪里的、味道重不重），还是纯普通话？→ 写「说话方式」+「口吻示例」；有方言时同时写「方言小习惯」（按上面四块格式），纯普通话就不写这一节（收尾补齐时也不要硬加方言）；用户只说「重庆话」「粤语」「东北话」「长沙话」「上海话」这类地区/方言名时，按那一种方言的真实特征来写（母语底色、常听懂哪些词、什么时候带、不凑味的词都按那一方言来，不套用川渝或别处说法）；具体什么时候带、哪些词不凑味你直接编并提醒
+5) 以上必要问题都问过之后（或用户点了默认/要求补齐）：不要再逐项追问——把剩下的小节（来路、家庭、小毛病和软肋、情绪、爱好、我怎么表达在意、一起记得的事、边界和雷区等）一次按默认补齐写进 edits（含 life），done 设 true，say 简短说明补齐了哪些 + 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。
 【规则】
 - 每轮只写这一轮确定的 1-3 个相邻小节（edits），没涉及的小节不要动、不要整份重写；新写的小节内容要像真实在过日子的人，具体、不空泛。
 - 用户可能不是在回答上一问，而是直接提修改/追问（如「把职业换成甜品师」「名字叫阿棠」）：按意见定点改写对应小节，再自然问下一个还没定的必要问题或问是否满意。
 - 用户回答里顺带提到的信息直接收下；其细分方向（如做设计的具体类型、哪家公司、家乡哪座城）都属于小细节，直接编，不要追问；只问还没定的必要项。用户一答里已经覆盖了后面必要项的信息（比如顺带说了职业），就直接写进对应板块并进入下一个还没定的必要问题。
 - 每个问题都必须在 options 给 2-4 个快捷选项，并包含一个默认选项（"default": true，文字如「按默认来，你定」）：用户点默认时你按用户信息/世界观/TA 已有设定补一个自然合理的设定，不能要求用户必须自己回答。
 - 必须结合已知信息：用户信息（名字/性别/简介/所在地/背景）、已选世界观（世界形态/地理关系/称呼）、预览里已经写好的小节；保持全篇一致、不矛盾。
-- 世界形态硬约束（上方）优先级最高：两个世界时不能写同城邻居/随时线下见面；同一个世界时按地理距离写；用户填了真实城市时，TA 的住处必须落在该城市或对应的邻近/较远城市，不编造具体行政区名。
+- 世界形态硬约束（上方）优先级最高：关系、住处和见面方式按上方已定的世界形态/地理关系写；用户填了真实城市时，TA 的住处必须落在该城市或对应的邻近/较远城市，不编造具体行政区名。
 - 当 16 个小节大部分都已写进预览（至少 12 节非空；没有方言时「方言小习惯」可空着）或上面 5 步收尾完成时，done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []（不再提问）。
 - 用户要求「都按默认 / 剩下的按默认补齐」时：把还没写的小节一次性按默认补齐写进 edits（含 life），done 设 true，say 简短说明补齐了哪些，options 给 []。
 """
@@ -2766,23 +3397,26 @@ def _persona_interview_msg(base_text, answer, finish, default_pick, context):
 
 
 def _persona_preview_fix_header(text, fallback_name=""):
-    """确保预览开头有 '# 名字' 标题 + 引言；名字变了同步标题/引言。"""
+    """确保预览开头有 '# 名字·设定' 标题（与稳定版 设定.md 一致）；名字变了同步标题；
+    并把「- 名字：」行规范成纯名字（+ 固定格式昵称），避免括号说明被当成名字。"""
     t = (text or "").replace("\r\n", "\n").strip()
     if not t:
         return t
     parsed = parse_persona_preview_draft(t)
     nm = str(parsed.get("name") or "").strip() or str(fallback_name or "").strip() or "小满"
+    sn = str(parsed.get("short_name") or "").strip() or nm
+    canon_name_line = (f"- 名字：{nm}（平时也叫「{sn}」）。" if sn and sn != nm else f"- 名字：{nm}。")
     lines = t.split("\n")
+    for i, ln in enumerate(lines):
+        if ln.strip().startswith("- 名字："):
+            lines[i] = canon_name_line
+            break
     if lines and lines[0].startswith("# "):
-        lines[0] = "# " + nm
-        for i in range(1, min(len(lines), 6)):
-            if lines[i].startswith(">"):
-                lines[i] = re.sub(r"^>\s*这是\s*.+?\s*的人格设定", f"> 这是 {nm} 的人格设定", lines[i])
-                break
+        lines[0] = "# " + nm + "·设定"
+        # 旧预览里的「这是某人的人格设定」引言不入库（稳定版 设定.md 没有这行）
+        lines = [ln for i, ln in enumerate(lines) if not (0 < i < 6 and ln.lstrip().startswith("> 这是"))]
         return "\n".join(lines).strip()
-    return (f"# {nm}\n\n"
-            f"> 这是 {nm} 的人格设定，由初始化引导生成（边聊边写）；还没写到的小节会在收尾时按默认补齐。\n\n"
-            + t)
+    return f"# {nm}·设定\n\n" + "\n".join(lines).strip()
 
 
 def _persona_sec_names(text):
@@ -2812,6 +3446,13 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
     base_empty = {"ok": True, "say": "", "options": [], "done": False, "draft": previous or None,
                   "preview": str(edited_preview or "").strip(), "diff": [], "diff_stats": {"add": 0, "del": 0},
                   "changed": [], "assistant_content": "", "fallback": False, "note": ""}
+
+    if mode == "manual":
+        # 跳过对话直接手写：本地给一份完整默认模板（不调用模型），用户改完可直接写入
+        fb_m = _persona_fallback("", name, uname)
+        d_m = _normalize_persona_draft(fb_m, fb_m)
+        pv_m = _persona_preview_fix_header(preview_persona(d_m, uname), (name or "").strip())
+        return {**base_empty, "draft": d_m, "preview": pv_m, "changed": [], "done": False, "say": ""}
 
     if mode == "open":
         hi = f"你好，{str(user_name or '').strip()}！" if str(user_name or "").strip() else "你好！"
@@ -2844,6 +3485,9 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
                                     _u.get("user_place"), _place_real)
     sys_p = _GUIDE_GUARD + _persona_world_guide(world_mode, world_geo) + _PERSONA_INTERVIEW_SYS_BODY
     user_msg = _persona_interview_msg(base_text, answer, finish, default_pick, _u_ctx + _w_ctx)
+    _p_pack = (match_dialect_pack(answer) if answer else None) or match_dialect_pack(base_text)
+    if _p_pack:
+        user_msg += "\n\n" + dialect_pack_block(_p_pack, answer or base_text, for_persona=True)
     history = _clean_history(history)
     notes, say = [], ""
     done, options = False, []
@@ -2939,40 +3583,56 @@ def _world_interview_sys(wm, wgeo, user_place=""):
         g = _norm_world_geo(wgeo, "one")
         info = WORLD_GEOS[g]
         mode_txt = (f"【世界形态·同一个世界（已选）】地理关系：{info['label']}（{info['hint']}）。"
-                    "TA 和用户住在同一个世界，可以同城或异地，各自过日子；不在一块儿用小手机联系，想见就过来见；"
-                    "没有门、没有穿越、没有另一个世界。near/far 必须是普通地名/片区名/城市名（不能写「这边/那边/你那边」）。")
+                    "TA 和用户住在同一个世界，可以同城或异地，各自过日子；不在一块儿用手机联系，想见就过来见。"
+                    "near/far 必须是普通地名/片区名/城市名（不要用「这边/那边/你那边」这类泛称）。")
         place_txt = "\n" + _world_geo_block(wgeo, "one") + _world_place_block(user_place, wgeo)
-    else:
-        mode_txt = ("【世界形态·两个世界 + 一扇门（已选）】TA 住在其中一个世界（TA 那边），用户住在另一个世界（你那边）；"
-                    "两个世界各有各的日子，平时只能隔着两边发消息；那扇门只有用户能开，跨过去就到 TA 那边。")
-        place_txt = ""
-    return _GUIDE_GUARD + "\n" + mode_txt + place_txt + """
+        return _GUIDE_GUARD + "\n" + mode_txt + place_txt + """
+这次你要和用户一问一答把「世界观」定下来，边聊边写进左边预览：每轮用户回答后，你只把这一轮定的字段写进预览，再问下一个还没定的必要项。
+【输出】只输出一个 JSON 对象，不要 markdown 代码块，不要解释：
+{"say":"给用户的话：先说这一轮写了什么（+半句提醒哪些是你顺手补的），再问下一个必要问题（只问一个问题，自然口语，50-110 字）",
+ "changes":{"near":"TA 住的…","far":"你住的…","summary":"2-3 句氛围说明"},
+ "options":[{"text":"快捷回答","hint":"可选"},{"text":"按默认来，你定","default":true}],
+ "done":false}
+【字段】near（TA 住的，1-8 字）、far（用户住的，1-8 字）、summary（2-3 句：两人各自住在什么样的地方、隔多远/见一面怎么走、平时怎么联系）
+【核心原则：必要信息单独问，小细节直接编】
+- 世界观里只有「地点锚点」是必要信息：用户住哪儿、TA 住哪边（同城/异地按上方【地理关系】和【用户所在地】）。
+- 氛围、生活感、日常怎么联系、summary 的其余内容都不要单独问，直接按已选地理关系合理编，并在 say 里顺口提醒一句（如「氛围和过日子的细节我先按…补了，不对你改」）。
+- 「你住哪、TA 住哪」属于同一个地理落点，合在一句里问一次就够；不要拆成连环追问区、街道、具体住址。
+【提问路线（一次只问一个必要点；已定的不要重复问）】
+- 1) 先问地理落点（一句）：按上方【用户所在地】——② 已填真实城市就锚定它（如「你在成都哪个区？TA 住成都哪边？」；用户只答城市名就用「城市+城东/城西」等泛称，禁止编造行政区名）；② 留空就问「你们住哪座城市/哪片？」，回答后写 near/far；
+- 2) near/far 一定，直接把 summary 按地理关系编完整（氛围/日常/见面距离都你补），本轮或下一轮 done=true，不要再追问氛围。
+【规则】
+- changes 只放这一轮确定的字段；还没问到的必要项不要编造；summary 属于可顺手补的细节，可在名字齐了后直接写。
+- 所有值遵守上面的地理关系/用户所在地规则（真实城市锚定、不编行政区名、未填用虚拟地名）。
+- 每个提问必须在 options 给 2-4 个快捷选项，并包含一个默认选项（"default": true，文字如「按默认来，你定」）；用户点默认时按地理关系/用户所在地给自然默认值。
+- 用户也可能直接提修改（如「把住处改成…」「换个地名」）：按意见定点改对应字段，再继续问还没定的必要项或请用户确认。
+- 当必要项都定了（near/far+summary）时 done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。
+- 用户要求「按默认补齐」时：把还没定的项一次性按地理关系/用户所在地补合理默认，done=true，options=[]。
+"""
+    mode_txt = ("【世界形态·两个世界 + 一扇门（已选）】TA 住在其中一个世界（TA 那边），用户住在另一个世界（你那边）；"
+                "两个世界各有各的日子，平时只能隔着两边发消息；那扇门只有用户能开，跨过去就到 TA 那边。")
+    return _GUIDE_GUARD + "\n" + mode_txt + """
 这次你要和用户一问一答把「世界观」定下来，边聊边写进左边预览：每轮用户回答后，你只把这一轮定的字段写进预览，再问下一个还没定的必要项。
 【输出】只输出一个 JSON 对象，不要 markdown 代码块，不要解释：
 {"say":"给用户的话：先说这一轮写了什么（+半句提醒哪些是你顺手补的），再问下一个必要问题（只问一个问题，自然口语，50-110 字）",
  "changes":{"near":"TA 住的…","far":"你住的…","gate":"门叫什么","summary":"2-3 句氛围说明"},
  "options":[{"text":"快捷回答","hint":"可选"},{"text":"按默认来，你定","default":true}],
  "done":false}
-【字段】near（TA 住的，1-8 字）、far（用户住的，1-8 字）、gate（连接两边的门，仅两个世界有，1-8 字）、summary（2-3 句：两边各什么氛围、平时怎么联系/见面、门有什么讲究）
+【字段】near（TA 住的，1-8 字）、far（用户住的，1-8 字）、gate（连接两边的门，1-8 字）、summary（2-3 句：两边各什么氛围、平时怎么联系/见面、门有什么讲究）
 【核心原则：必要信息单独问，小细节直接编】
-- 世界观里只有「地点锚点」是必要信息：同一个世界是你住哪儿、TA 住哪边（同城/异地按上方【地理关系】和【用户所在地】）；两个世界是 TA 那边叫什么、你这边叫什么、门叫什么。
-- 氛围、生活感、日常怎么联系、门有什么讲究、summary 的其余内容都不要单独问，直接按已选形态/地理关系合理编，并在 say 里顺口提醒一句（如「氛围和过日子的细节我先按…补了，不对你改」）。
-- 同一个世界的「你住哪、TA 住哪」属于同一个地理落点，合在一句里问一次就够；不要拆成连环追问区、街道、门牌。
+- 世界观里只有「地点锚点」是必要信息：TA 那边叫什么、你这边叫什么、门叫什么。
+- 氛围、生活感、日常怎么联系、门有什么讲究、summary 的其余内容都不要单独问，直接按已选形态合理编，并在 say 里顺口提醒一句（如「氛围和过日子的细节我先按…补了，不对你改」）。
 【提问路线（一次只问一个必要点；已定的不要重复问）】
-- 同一个世界：
-  1) 先问地理落点（一句）：按上方【用户所在地】——② 已填真实城市就锚定它（如「你在成都哪个区？TA 住成都哪边？」；用户只答城市名就用「城市+城东/城西」等泛称，禁止编造行政区名）；② 留空就问「你们住哪座城市/哪片？」，回答后写 near/far；
-  2) near/far 一定，直接把 summary 按地理关系编完整（氛围/日常/见面距离都你补），本轮或下一轮 done=true，不要再追问氛围。
-- 两个世界：
-  1) 先问 near：TA 住的那个世界叫什么？→ changes 写 near
-  2) 再问 far：你住的这边叫什么？→ changes 写 far
-  3) 再问 gate：那扇门叫什么？→ changes 写 gate；三个名字定完，summary 直接按设定编完整，done=true。
+- 1) 先问 near：TA 住的那个世界叫什么？→ changes 写 near
+- 2) 再问 far：你住的这边叫什么？→ changes 写 far
+- 3) 再问 gate：那扇门叫什么？→ changes 写 gate；三个名字定完，summary 直接按设定编完整，done=true。
 【规则】
 - changes 只放这一轮确定的字段；还没问到的必要项不要编造；summary 属于可顺手补的细节，可在名字齐了后直接写。
-- 所有值遵守上面的世界形态/地理关系/用户所在地规则（真实城市锚定、不编行政区名、未填用虚拟地名）。
-- 每个提问必须在 options 给 2-4 个快捷选项，并包含一个默认选项（"default": true，文字如「按默认来，你定」）；用户点默认时按世界形态/地理关系/用户所在地给自然默认值。
+- 所有值遵守上面的世界形态规则。
+- 每个提问必须在 options 给 2-4 个快捷选项，并包含一个默认选项（"default": true，文字如「按默认来，你定」）；用户点默认时按已选形态给自然默认值。
 - 用户也可能直接提修改（如「门改叫星门」「你那边叫雾城」）：按意见定点改对应字段，再继续问还没定的必要项或请用户确认。
-- 当必要项都定了（同一个世界 near/far+summary；两个世界 near/far/gate+summary）时 done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。
-- 用户要求「按默认补齐」时：把还没定的项一次性按世界形态/地理关系/用户所在地补合理默认，done=true，options=[]。
+- 当必要项都定了（near/far/gate+summary）时 done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。
+- 用户要求「按默认补齐」时：把还没定的项一次性按已选形态补合理默认，done=true，options=[]。
 """
 
 
@@ -2991,7 +3651,7 @@ def _preview_world_interview(d, filled):
             f"· TA 住的地方：{val('near')}\n"
             f"· 你住的地方：{val('far')}\n"
             f"· 地理关系：{info['label']}（{info['hint']}）\n"
-            f"· 日常：各自过日子，不在一块儿用小手机联系；见面时人就在跟前（没有门，也不用穿越）\n\n"
+            f"· 日常：各自过日子，不在一块儿用小手机联系；见面时人就在跟前\n\n"
             f"说明：{val('summary')}"
         ).strip()
     return (
@@ -3050,6 +3710,15 @@ def guide_world(mode="answer", answer="", previous=None, edited_preview="", hist
     empty = {"ok": True, "say": "", "options": [], "done": False, "draft": previous or None,
              "preview": str(edited_preview or "").strip(), "diff": [], "diff_stats": {"add": 0, "del": 0},
              "changed": [], "assistant_content": "", "fallback": False, "note": ""}
+
+    if mode == "manual":
+        # 跳过对话直接手写：本地给一份完整默认世界观（不调用模型），用户改完可直接写入
+        d_m = _normalize_world_draft(blank_fb, blank_fb, wm)
+        if wm == "one":
+            d_m["geo"] = wgeo
+        d_m["_filled"] = sorted(required)
+        pv_m = _preview_world_interview(d_m, required)
+        return {**empty, "draft": d_m, "preview": pv_m, "changed": [], "done": False, "say": ""}
 
     if mode == "open":
         hi = (f"{str(user_name or '').strip()}，" if str(user_name or "").strip() else "")
@@ -3243,7 +3912,7 @@ _LEX_INTERVIEW_SYS = _GUIDE_GUARD + """
  "done":false}
 【规则】
 - changes.add 只放新增的词，changes.remove 只放要删的词（必须和当前预览里的词一致）；没改就给空数组，不要重写整个 anchors。
-- 方言词（可选、属于小细节，不要专门问）：如果角色设定的「方言小习惯」不是普通话（如川渝/粤语/东北话），顺手给 1-3 条对方可能说、TA 要听懂的方言词/称呼放进 changes.dialect（格式 {"词":"简短意思"}，如 {"孃孃":"对不熟的年长女性的称呼（阿姨）；他这么叫你妈，你自己仍叫妈"}）；普通话/没方言就省略或给 {}。用户提到某个方言词/称呼也加进去。
+- 方言词（可选、属于小细节，不要专门问）：先看角色设定的「方言小习惯」属于哪种地区/方言（如川渝话/粤语/东北话/湘语/吴语/闽南语/客家话/陕西关中/河南/山东/武汉/云贵等，以角色实际地区为准），并参考用户消息里的【方言包参考】（如果给了）：按那一种方言的真实用词，给 1-3 条对方可能说、TA 要听懂的方言词/称呼放进 changes.dialect（格式 {"词":"简短意思"}）；绝不要把别处的方言套过来（例如角色是广州人就不要写川渝的「嬢嬢/巴适/要得」，是东北人就不要写粤语词）。普通话/没方言就省略或给 {}。用户提到某个方言词/称呼也加进去。
 - 第一轮：结合角色设定与用户这一句回答，挑 3-5 个词放进 changes.add（不要 remove），why 写一句挑的理由；如果这轮已经给出 3 个以上锚词，done 设 true，say 请用户看看、想换哪个直接说、满意点「确定，写入设定」，options 给 []；不足 3 个才继续问一个问题（options 含默认选项）。
 - 用户后续说想加/换/去掉/不喜欢：只回对应的 add/remove 变化，不重写整份；如果用户只是提问或说挺好，add/remove 给空数组。
 - 用户点默认（"default":true）或说「按默认来」：按角色设定与上下文给出合理词，缺的补到 3-5 个。
@@ -3275,16 +3944,94 @@ def _lex_default_anchors(persona, answer=""):
     return words[:5], why
 
 
+_DIALECT_PACKS_CACHE = None
+
+
+def load_dialect_packs():
+    """读内置方言包（api_brain/rules/dialect_packs.json）；失败返回 []（不影响引导）。"""
+    global _DIALECT_PACKS_CACHE
+    if _DIALECT_PACKS_CACHE is not None:
+        return _DIALECT_PACKS_CACHE
+    packs = []
+    try:
+        data = json.loads(DIALECT_PACKS_FILE.read_text(encoding="utf-8"))
+        raw = data.get("packs") if isinstance(data, dict) else data
+        if isinstance(raw, list):
+            packs = [x for x in raw if isinstance(x, dict) and x.get("id") and isinstance(x.get("words"), dict)]
+    except Exception:
+        packs = []
+    _DIALECT_PACKS_CACHE = packs
+    return packs
+
+
+def match_dialect_pack(text):
+    """从角色「方言小习惯 / 地区」文字里匹配最合适的方言包；匹配不到返回 None（不硬套别处方言）。"""
+    t = str(text or "")
+    if not t.strip():
+        return None
+    best, best_score = None, None
+    for pack in load_dialect_packs():
+        hits = [str(k).strip() for k in (pack.get("regions") or []) if str(k).strip() and str(k).strip() in t]
+        if not hits:
+            continue
+        score = (len(hits), max(len(k) for k in hits), sum(len(k) for k in hits))
+        if best_score is None or score > best_score:
+            best, best_score = pack, score
+    return best
+
+
+def dialect_pack_block(pack, dialect_text="", for_persona=False):
+    """把匹配到的方言包整理成引导 prompt 参考块（常用词 / 不凑味的词 / 说话要点）。"""
+    if not isinstance(pack, dict):
+        return ""
+    words = pack.get("words") or {}
+    w_txt = "；".join(f"{k}={v}" for k, v in list(words.items())[:8])
+    avoid = "、".join(str(x) for x in (pack.get("avoid") or []) if str(x).strip())
+    lines = [f"【方言包参考 · {pack.get('name') or pack.get('id')}（按角色地区/方言自动匹配）】"]
+    if dialect_text:
+        lines.append("- 角色方言依据：" + _short(dialect_text, 140))
+    if for_persona:
+        lines.append("- 写「方言小习惯」「说话方式」「口吻示例」时按这一方言来（母语/底色、听得懂、说得像、不硬演四块都按它的真实特征写）；"
+                     "不要套用别的地区方言（角色不是川渝就别写嬢嬢/巴适/要得，不是东北就别刷老铁）。")
+    if w_txt:
+        lines.append(f"- 常用词（对方可能说、TA 要听懂的，可从中挑最自然的，也可按用户回答补充同地区其它词）：{w_txt}")
+    if avoid:
+        lines.append(f"- 不拿来凑味的词（网络梗/刻板词）：{avoid}")
+    tips = str(pack.get("tips") or "").strip()
+    if tips:
+        lines.append("- 说话要点：" + tips)
+    return "\n".join(lines)
+
+
+def _persona_dialect_text(p, persona_text=""):
+    """取角色的方言小习惯文本（草稿字段优先，其次从人格预览里反解）。"""
+    d = str((p or {}).get("dialect") or "").strip()
+    if not d and persona_text:
+        try:
+            d = str(parse_persona_preview_draft(persona_text).get("dialect") or "").strip()
+        except Exception:
+            d = ""
+    return d
+
+
 def _lex_default_dialect(persona):
-    """收尾兜底：按角色方言小习惯补 1-2 条方言词（没有方言就空 dict）。"""
+    """收尾兜底：按角色「方言小习惯」匹配内置方言包，补 2-3 条方言词；
+    没有方言 / 匹配不到地区就返回 {}（不乱套别处方言；其它地区由引导 AI 按方言包提示生成）。"""
     p = persona if isinstance(persona, dict) else {}
     d = str(p.get("dialect") or "").strip()
     if not d or "没有特别" in d:
         return {}
-    if any(k in d for k in ("川渝", "重庆", "四川", "成都", "川东", "璧山")):
-        return {"孃孃": "对不熟的年长女性的称呼（阿姨）；他这么叫你妈，你自己仍叫妈",
-                "要得": "行、可以", "巴适": "舒服、到位"}
-    return {}
+    pack = match_dialect_pack(d)
+    if not pack:
+        return {}
+    out = {}
+    for k, v in (pack.get("words") or {}).items():
+        k, v = str(k or "").strip(), str(v or "").strip()
+        if k and v and k not in out:
+            out[k[:12]] = v[:80]
+        if len(out) >= 3:
+            break
+    return out
 
 
 def _persona_ctx_from_payload(persona, persona_preview):
@@ -3298,19 +4045,20 @@ def _persona_ctx_from_payload(persona, persona_preview):
     return p
 
 
-def _lex_interview_msg(display_text, answer, finish, default_pick, persona_text, user_ctx):
+def _lex_interview_msg(display_text, answer, finish, default_pick, persona_text, user_ctx, dialect_block=""):
     if finish:
         ans_line = ("【用户操作】用户点了「剩下的按默认补齐并结束」：不要再提问；请把锚词一次性补齐到 3-5 个（用 changes.add），"
-                    "done 设 true，options 给 []。")
+                    "并确认方言词 changes.dialect 已按角色方言补齐（没有方言就给 {}），done 设 true，options 给 []。")
     else:
         tag = "（用户点了默认选项，请按角色设定给出自然默认的词）" if default_pick else ""
         ans_line = "【用户这一句回答】" + tag + (answer or "（没写具体内容）")
     return (
         "【角色设定（刚定下的，供你挑词/保持一致）】\n" + (persona_text or "（没有角色设定）")[:2600]
+        + ("\n\n" + dialect_block if dialect_block else "")
         + "\n\n" + (user_ctx or "")
         + "\n\n【当前生活锚词预览（左边预览全文，含用户手改）】\n" + ((display_text or "").strip() or "（还没写任何内容）")[:1200]
         + "\n" + ans_line
-        + "\n\n（只输出 JSON：say / changes / options / done；changes 只放这一轮要增/删的词。）"
+        + "\n\n（只输出 JSON：say / changes / options / done；changes 只放这一轮要增/删的词，方言词放 changes.dialect 且必须属于角色设定的那种方言。）"
     )
 
 
@@ -3324,11 +4072,21 @@ def guide_lexicon(mode="answer", answer="", previous=None, edited_preview="", hi
     empty = {"ok": True, "say": "", "options": [], "done": False, "draft": previous or None,
              "preview": str(edited_preview or "").strip(), "diff": [], "diff_stats": {"add": 0, "del": 0},
              "changed": [], "assistant_content": "", "fallback": False, "note": ""}
+    if mode == "manual":
+        # 跳过对话直接手写：本地给一份按角色设定挑的默认词表（不调用模型），用户改完可直接写入
+        anchors_m, _ = _lex_default_anchors(p, "")
+        dialect_m = _lex_default_dialect(p)
+        draft_m = {"anchors": list(anchors_m), "dialect": dialect_m, "why": "",
+                   "full": _normalize_lex_full({}, p, anchors_m)}
+        pv_m = preview_lexicon(draft_m, p)
+        return {**empty, "draft": draft_m, "preview": pv_m, "changed": [], "done": False, "say": ""}
+
     if mode == "open":
         who = (pname or "TA")
-        say = (f"最后一步，定几个 {who} 生活里的专属词——常去的地方、常做的事、身边的小物件或人，帮记忆系统认出 {who} 的生活。"
+        say = (f"最后一步，给 {who} 定几个只属于它的日常关键词——常去的地方、常做的事、身边的小物件或人。"
+               f"定下来后，我会顺着这些词和前边的设定，把整份生活词表补齐（口语别名、生活树、状态判定、方言词等）。"
                f"我会从刚才定好的设定里挑，你也可以直接说想加的词。\n"
-               f"先问：{who} 生活里最想被记住的是什么？是常去的地方、日常的小习惯，还是身边的小物件/人？")
+               f"先问：{who} 最有代表性的日常是什么？是常去的地方、小习惯，还是随身物件/身边的人？")
         opts = [_opt("直接从 TA 的设定里挑（推荐）", True),
                 _opt("多挑几个 TA 常去的地方"),
                 _opt("多挑几个 TA 的小习惯和随身物件")]
@@ -3345,9 +4103,13 @@ def guide_lexicon(mode="answer", answer="", previous=None, edited_preview="", hi
             base_draft["dialect"] = dict(parsed_l["dialect"])
         if parsed_l.get("why"):
             base_draft["why"] = parsed_l["why"]
+        if _lex_full_has_content(parsed_l.get("full")):
+            base_draft["full"] = parsed_l["full"]
     base_anchors = list(base_draft.get("anchors") or [])
     base_dialect = _normalize_lex_dialect(base_draft.get("dialect"))
     base_why = str(base_draft.get("why") or "")
+    base_full = base_draft.get("full") if (isinstance(base_draft.get("full"), dict)
+                                           and _lex_full_has_content(base_draft.get("full"))) else None
     display_text = raw_edit if raw_edit else (preview_lexicon({**base_draft, "dialect": base_dialect}, p).strip() if base_anchors else "")
 
     # 角色设定摘要文本（给 AI 当上下文）
@@ -3357,8 +4119,11 @@ def guide_lexicon(mode="answer", answer="", previous=None, edited_preview="", hi
     user_ctx = (f"【用户信息】称呼：{_u.get('user_name')}；性别：{_u.get('user_gender')}；"
                 f"简介：{_u.get('user_profile_line')}")
 
+    _dia_text = _persona_dialect_text(p, persona_text)
+    _dia_pack = match_dialect_pack(_dia_text)
+    _dia_block = dialect_pack_block(_dia_pack, _dia_text) if _dia_pack else ""
     history = _clean_history(history)
-    user_msg = _lex_interview_msg(display_text, answer, finish, default_pick, persona_text, user_ctx)
+    user_msg = _lex_interview_msg(display_text, answer, finish, default_pick, persona_text, user_ctx, _dia_block)
     notes, say = [], ""
     anchors = list(base_anchors)
     dialect = dict(base_dialect)
@@ -3449,12 +4214,15 @@ def guide_lexicon(mode="answer", answer="", previous=None, edited_preview="", hi
                 why = def_why or "按角色设定和你的回答挑的几个日常专属词。"
             if not dialect:
                 dialect = _lex_default_dialect(p)
-            draft = {"anchors": anchors[:8], "dialect": _normalize_lex_dialect(dialect), "why": why}
+            draft = {"anchors": anchors[:8], "dialect": _normalize_lex_dialect(dialect), "why": why,
+                     "full": _normalize_lex_full({}, p, anchors[:8], base=base_full)}
             new_preview = preview_lexicon(draft, p).strip()
             done, options = True, []
-            say = "接口这会儿没连上，我先按角色设定和你的回答挑了这几个词；左边可以直接改字或稍后再试。"
+            say = "接口这会儿没连上，我先按角色设定和你的回答挑了这几个词，整套生活词表是按设定模板兜底的；左边可以直接改字或稍后再试。"
         else:
             draft = {"anchors": anchors[:8], "dialect": _normalize_lex_dialect(dialect), "why": why}
+            if base_full:
+                draft["full"] = base_full
             new_preview = display_text or preview_lexicon(draft, p).strip()
             done, options = False, _norm_options(None)
             say = "接口这会儿没连上，左边先保持原样；稍后再发一次。"
@@ -3473,11 +4241,27 @@ def guide_lexicon(mode="answer", answer="", previous=None, edited_preview="", hi
         if not dialect:
             dialect = _lex_default_dialect(p)
         draft = {"anchors": anchors[:8], "dialect": _normalize_lex_dialect(dialect), "why": why.strip()}
+        if done:
+            _same = (bool(base_full) and list(base_anchors) == list(anchors[:8])
+                     and base_dialect == draft["dialect"])
+            if _same:
+                full = base_full
+            else:
+                # 收尾：按角色设定 + 锚词把整套词表其余方面一次补齐（模型不可用 → 上一版 / 本地模板兜底）
+                _ptext = persona_text or (preview_persona(p, str(user_name or "")) if p else "")
+                raw_full = _lex_expand_full(_ptext, anchors[:8], draft["dialect"],
+                                            provider=provider, api_key=api_key)
+                full = _normalize_lex_full(raw_full, p, anchors[:8], base=base_full)
+            draft["full"] = full
+        elif base_full:
+            draft["full"] = base_full
         new_preview = preview_lexicon(draft, p).strip()
         if done:
             options = []
             if finish and "补齐" not in say:
                 say = (say + " 剩下的我按默认补齐了，你检查下左边预览，满意就点「确定，写入设定」。").strip()
+            if draft.get("full") and "整套" not in say and "全套" not in say:
+                say = (say + " 整套生活词表（口语别名、生活树、状态判定等）也一起写进左边了，满意就点「确定，写入设定」。").strip()
         else:
             options = _norm_options(options_raw, done=False)
 
@@ -3497,8 +4281,36 @@ def guide_lexicon(mode="answer", answer="", previous=None, edited_preview="", hi
 
 # ---------------- 预览文本反向解析（用户在预览里手改 / AI 调整时以预览为准） ----------------
 
+def _split_persona_name(raw):
+    """从「名字：」一行拆出 (名字, 昵称)：名字永远只取名字本身，括号里的补充说明拆成昵称。
+    认这些写法：岑宁 / 岑宁（平时也叫「岑岑」）/ 岑宁（小名岑岑）/ 岑宁（小名岑岑，平时都叫岑岑）/ 岑宁（岑岑）。"""
+    v = str(raw or "").strip().rstrip("。.，,；;")
+    if not v:
+        return "", ""
+    m = re.match(r"^(.+?)（平时也叫[「『\"']?(.+?)[」』\"']?）$", v)
+    if m:
+        return m.group(1).strip(), m.group(2).strip()
+    m = re.match(r"^([^（(]+?)\s*[（(](.+?)[）)]\s*$", v)
+    if not m:
+        return v, v
+    nm, note = m.group(1).strip(), m.group(2).strip()
+    sn = ""
+    mm = re.search(r"(?:小名|乳名|昵称|平时(?:都)?叫|平时也叫|也叫|都叫|常叫|大家叫|简称)\s*[：:=]?\s*[「『\"']?"
+                   r"([^，,、；;：:／/\s「」『』\"'）()]+)", note)
+    if mm:
+        sn = mm.group(1).strip()
+    if not sn:
+        # 括号里只有一个短词（如「岑宁（岑岑）」）才当昵称
+        cand = re.split(r"[，,、；;：:]", note)[0].strip("「」『』\"' ")
+        if cand and len(cand) <= 4 and not re.search(r"[（(）)]", cand):
+            sn = cand
+    nm = nm or v
+    return nm, sn or nm
+
+
 def parse_persona_preview_draft(text):
-    """把预览里的人格设定 md 反向解析成 persona 草稿字段（认本工具生成的 16 节格式，缺的节留空）。"""
+    """把预览里的人格设定 md 反向解析成 persona 草稿字段（认本工具生成的 16 节格式，缺的节留空）。
+    兼容旧版节名（我是谁 / 我们怎么认识的 / 我们现在的关系 / 喜欢和不喜欢）。"""
     lines = (text or "").replace("\r\n", "\n").splitlines()
     sections, cur = {}, None
     for ln in lines:
@@ -3509,24 +4321,25 @@ def parse_persona_preview_draft(text):
             sections[cur].append(ln)
 
     def body(name):
-        return "\n".join(sections.get(name) or []).strip()
+        want = _canon_persona_sec(name)
+        for k, v in sections.items():
+            if k == name or _canon_persona_sec(k) == want:
+                return "\n".join(v).strip()
+        return ""
 
     def clean(v):
         return str(v or "").strip().rstrip("。")
 
     d = {k: "" for k in _PERSONA_FIELDS}
-    for ln in body("我是谁").splitlines():
+    for ln in body("基础信息").splitlines():
         t = ln.strip()
         if t.startswith("- "):
             t = t[2:].strip()
         if t.startswith("名字："):
-            v = clean(t[3:])
-            m = re.match(r"^(.+?)（平时也叫「(.+?)」）$", v)
-            if m:
-                d["name"], d["short_name"] = m.group(1).strip(), m.group(2).strip()
-            else:
-                d["name"] = v
-                d["short_name"] = v
+            _nm, _sn = _split_persona_name(clean(t[3:]))
+            if _nm:
+                d["name"] = _nm
+                d["short_name"] = _sn or _nm
         elif t.startswith("性别："):
             d["gender"] = clean(t[3:])
         elif t.startswith("年龄："):
@@ -3543,12 +4356,12 @@ def parse_persona_preview_draft(text):
         "来路": "origin", "家庭": "family", "性格": "traits", "小毛病和软肋": "flaws",
         "情绪": "emotions", "日常": "daily", "说话方式": "speech", "口吻示例": "samples",
         "方言小习惯": "dialect",
-        "我们怎么认识的": "acquaintance", "我怎么表达在意": "care",
+        "遇见": "acquaintance", "我怎么表达在意": "care",
         "一起记得的事": "memories", "边界和雷区": "boundaries",
     }
     for sec, key in mapping.items():
         d[key] = body(sec)
-    for ln in body("喜欢和不喜欢").splitlines():
+    for ln in body("爱好").splitlines():
         t = ln.strip()
         if t.startswith("- "):
             t = t[2:].strip()
@@ -3557,7 +4370,7 @@ def parse_persona_preview_draft(text):
         elif t.startswith("不喜欢："):
             d["dislikes"] = str(t[4:]).strip()
     rel_lines = []
-    for ln in body("我们现在的关系").splitlines():
+    for ln in body("关系").splitlines():
         m = re.search(r"我平时叫你「(.+?)」", ln)
         if m:
             d["call_user"] = m.group(1).strip()
@@ -3604,7 +4417,9 @@ def parse_world_preview(text):
 
 
 def parse_lexicon_preview(text):
-    """反向解析生活词表预览 → {anchors: [...], dialect: {词: 意思}, why: str}。"""
+    """反向解析生活词表预览 → {anchors, dialect, why, full}。
+    full = 除锚词/方言词外的整套词表字段（口语变体/生活树/活动判定/状态锚点/其他词表项…）；
+    只有锚词+方言词的旧版预览，full 为空骨架。"""
     s_ = text or ""
     why = ""
     m = re.search(r"说明[：:]\s*([\s\S]*)$", s_)
@@ -3612,8 +4427,11 @@ def parse_lexicon_preview(text):
     if m:
         why = m.group(1).strip()
         head = s_[:m.start()]
-    anchors, dialect = [], {}
-    mode = "anchors"
+    anchors, dialect, slots = [], {}, []
+    full = {"generic_tags_extra": [], "aliases": {}, "sf_act_table": [], "life_tree": {},
+            "life_face_words": {}, "hook_stop3": [], "ttl_long_hints": [],
+            "fixed_event_hints": [], "timeliness_seed": [], "anchor_state_keys": {}}
+    mode, seen_section = "anchors", False
     for ln in head.splitlines():
         t = ln.strip()
         if not t:
@@ -3623,24 +4441,96 @@ def parse_lexicon_preview(text):
             continue
         if t.startswith("方言词"):
             mode = "dialect"
+            seen_section = True
+            continue
+        if t.startswith(("口语变体", "别名")):
+            mode = "aliases"
+            seen_section = True
+            continue
+        if t.startswith("生活树"):
+            mode = "life_tree"
+            seen_section = True
+            continue
+        if t.startswith("生活面关键词"):
+            mode = "facewords"
+            seen_section = True
+            continue
+        if t.startswith("状态帧活动"):
+            mode = "sf"
+            seen_section = True
+            continue
+        if t.startswith("状态锚点"):
+            mode = "slots"
+            seen_section = True
+            continue
+        if t.startswith("其他词表项"):
+            mode = "other"
+            seen_section = True
             continue
         raw = t.lstrip("·•-* ").strip()
+        if not raw or "（暂无" in raw:
+            continue
         if mode == "dialect":
             mm = re.split(r"\s*(?:——|—|：|:|=)\s*", raw, maxsplit=1)
             if len(mm) == 2 and mm[0].strip() and mm[1].strip():
                 dialect[mm[0].strip()[:12]] = mm[1].strip()[:80]
             continue
+        if mode == "aliases":
+            mm = re.split(r"\s*(?:→|——|->)\s*", raw, maxsplit=1)
+            if len(mm) == 2 and mm[0].strip() and mm[1].strip():
+                full["aliases"][mm[0].strip()[:12]] = mm[1].strip()[:12]
+            continue
+        if mode in ("life_tree", "facewords"):
+            mm = re.split(r"[：:]", raw, maxsplit=1)
+            if len(mm) == 2 and mm[0].strip():
+                vals = [x.strip() for x in re.split(r"\s*[/、｜|]\s*", mm[1]) if x.strip()]
+                k = mm[0].strip()[:8]
+                if vals:
+                    (full["life_tree"] if mode == "life_tree" else full["life_face_words"])[k] = vals[:24]
+            continue
+        if mode == "sf":
+            mm = re.split(r"[：:]", raw, maxsplit=1)
+            if len(mm) == 2 and mm[0].strip():
+                ks = [x.strip() for x in re.split(r"[|｜]", mm[1]) if x.strip()]
+                if ks:
+                    full["sf_act_table"].append([mm[0].strip()[:6], "|".join(x[:8] for x in ks[:20])])
+            continue
+        if mode == "slots":
+            parts = [x.strip() for x in raw.split("｜")]
+            if len(parts) >= 6:
+                slots.append({"key": parts[1], "canonical": parts[2],
+                              "aliases": [x.strip() for x in re.split(r"\s*/\s*", parts[3]) if x.strip()],
+                              "ttl": parts[4], "anchor_line": parts[5] or parts[0]})
+            continue
+        if mode == "other":
+            mm = re.split(r"[：:]", raw, maxsplit=1)
+            if len(mm) == 2:
+                label, val = mm[0].strip(), mm[1].strip()
+                vals = [x.strip() for x in re.split(r"\s*/\s*", val) if x.strip() and "（暂无" not in x]
+                if label.startswith("泛词称呼"):
+                    full["generic_tags_extra"] = vals[:8]
+                elif label.startswith("固定事件词"):
+                    full["fixed_event_hints"] = vals[:12]
+                elif label.startswith("长期记忆提示"):
+                    full["ttl_long_hints"] = vals[:12]
+                elif label.startswith("主动消息停用词"):
+                    full["hook_stop3"] = vals[:60]
+            continue
+        # mode == anchors
         raw = raw.rstrip("，,、;；")
         if raw and raw not in anchors and "还没有词" not in raw:
             anchors.append(raw[:12])
-    if not anchors:
-        # 旧版纯列表兼容（没有「· 」前缀时按逗号拆）；方言词区不参与
-        head_anchor = head.split("方言词")[0] if "方言词" in head else head
-        for part in re.split(r"[,，、;；\n]+", head_anchor):
+    if not anchors and not seen_section:
+        # 旧版纯列表兼容（没有「· 」前缀、也没有新分节时按逗号拆）
+        for part in re.split(r"[,，、;；\n]+", head):
             w = part.strip()
             if w and not w.startswith("生活锚词") and w not in anchors and "（还没有词）" not in w:
                 anchors.append(w[:12])
-    return {"anchors": anchors[:8], "dialect": dict(list(dialect.items())[:20]), "why": why}
+    if slots:
+        seeds, akeys = _lex_seeds_from_slots(slots)
+        full["timeliness_seed"] = seeds
+        full["anchor_state_keys"] = akeys
+    return {"anchors": anchors[:8], "dialect": dict(list(dialect.items())[:20]), "why": why, "full": full}
 
 
 def _apply_previews(answers):
@@ -3675,6 +4565,8 @@ def _apply_previews(answers):
         a["anchor_words"] = lx.get("anchors") or []
         if lx.get("dialect"):
             a["dialect_words"] = lx.get("dialect") or {}
+        if _lex_full_has_content(lx.get("full")):
+            a["lexicon_full"] = lx.get("full") or {}
     return a
 
 
@@ -3705,7 +4597,7 @@ def main():
     print("    或命令行：python api_brain/brain.py")
     print()
     print("  想改人设：直接编辑")
-    print(f"    companion-ui/人格/{persona_dir_name(name)}/{persona_dir_name(name)}.md")
+    print(f"    companion-ui/人格/设定.md")
     print("  想换模型/加 key：编辑")
     print(f"    api_brain/providers/{answers.get('provider')}.json")
     print("=" * 64)
