@@ -15,6 +15,7 @@
 """
 from __future__ import annotations
 
+import base64
 import io
 import json
 import os
@@ -253,7 +254,26 @@ def check_update() -> dict:
                 last_err = "仓库/分支不存在或尚未发布（404）"
         except Exception as e:
             last_err = "%s: %s" % (type(e).__name__, str(e)[:80])
-    # 2) 退回 GitHub releases/latest
+    # 2) raw 不通时退回 GitHub API contents（api.github.com 在部分网络下比 raw 可达）
+    if not remote_ver:
+        try:
+            req = urllib.request.Request(
+                _via_mirror("https://api.github.com/repos/%s/contents/VERSION?ref=main" % repo),
+                headers={"User-Agent": _UA, "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=8) as r:
+                d = json.loads(r.read().decode("utf-8", "ignore"))
+            b64 = str(d.get("content") or "").replace("\n", "").replace("\r", "")
+            if b64:
+                txt = base64.b64decode(b64).decode("utf-8", "ignore").strip().splitlines()
+                if txt and txt[0].strip():
+                    remote_ver = txt[0].strip()
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                last_err = "仓库/分支不存在或尚未发布（404）" if not last_err else last_err
+        except Exception as e:
+            if not last_err:
+                last_err = "%s: %s" % (type(e).__name__, str(e)[:80])
+    # 3) 再退回 GitHub releases/latest
     if not remote_ver:
         try:
             req = urllib.request.Request(
