@@ -2,7 +2,7 @@
 
 > **项目地图**（`../项目地图.md`）回答「功能在哪个文件」；**维护手册**（本目录）回答「这块代码具体怎么运作、函数各自管什么、改它要注意什么」。
 > **操作指南**（`../操作指南.md`）回答「怎么装、怎么跑、怎么做常见修改、怎么排查」。
-> 本目录按机制分册，面向 **接手维护的 AI 与开发者**；01–16 覆盖聊天主链路与运行机制，17 收口辅助组件/旧入口/工具脚本。基准：2026-12-28 开源版工作树；与稳定版 v2 的旧手册同源但**全部以本仓库实际代码重新核对**，不复用 v2 的失效细节（如配角引擎、向外探索、旧管理台 18977 等在本仓库已不存在/已变）。
+> 本目录按机制分册，面向 **接手维护的 AI 与开发者**；01–16 覆盖聊天主链路与运行机制，17 收口辅助组件/旧入口/工具脚本，18 是折腾向改造指引（换 QQ 源 / 换语音源）。基准：2026-12-28 开源版工作树；与稳定版 v2 的旧手册同源但**全部以本仓库实际代码重新核对**，不复用 v2 的失效细节（如配角引擎、向外探索、旧管理台 18977 等在本仓库已不存在/已变）。
 
 ---
 
@@ -36,6 +36,7 @@
 | 15 | [QQ 链路与进程看护](15-QQ链路与进程看护.md) | `runtime/qqbot/qq_bridge_v2.py`、`start_napcat_chain.py`、`start_bot_chain.py`、`stop_lane.py`、`stop_qq_chain.py`、`watchdog.*`、`offline_shutdown.py`、`autostart.py` | QQ 大小号双入口、桥收发、看护、关窗全下线、自启 |
 | 16 | [配置、数据与测试维护](16-配置数据与测试维护.md) | `brain_config` 键表、热更/重启、`providers`、`personas`、`world`、`lexicon`、`reset_data.py`、`tests/` 结构与新增测试方法 | 改配置/加字段、理解数据文件归属、写测试、开源前自检 |
 | 17 | [辅助组件、旧入口与开发工具](17-辅助组件旧入口与开发工具.md) | `setting_prefix.py`、`xlib/{xio,text_order,api_budget}.py`、`_tray_notify.py`/`_wake_sim.pyw`、`liquid-slider.*`、runtime 辅助脚本、旧 GUI（`api_brain_gui.pyw`/`manager/admin_tool.pyw`）、`companion-ui/tools/*`、`docs/` | 遇到主册没提的脚本/旧面板/托盘/唤醒/性能探针/图标快捷方式时查 |
+| 18 | [折腾指南：换 QQ 源 / 换语音源](18-折腾指南-换QQ源与换语音源.md) | QQ 桥↔brain 文件契约、官方桥零件、接新 QQ 通道/补回 NapCat 大号的接线；TTS HTTP 契约（`/tts`+`/status`）、`tts_server.py`/`tts_config.json` 字段、换 TTS 引擎最小模板、随窗启停 `AC_TTS_*` | 用户想自己改接入层（换 QQ 源、换语音源、补 NapCat 大号）时先读本册 |
 
 ---
 

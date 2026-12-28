@@ -1,0 +1,63 @@
+{
+  "_note": "tts_server.py 的配置示例（复制为同目录 tts_config.json 后按你的机器改；tts_config.json 已被 .gitignore 忽略）。所有路径都是 WSL 路径。anchors 的 key 必须与 brain.EMOTION_WHITELIST 的 8 个情绪词逐字一致；limits.max_chars 仅用于响应回显/分段提示。",
+  "engine": {
+    "model_dir": "/mnt/c/Everstay/models/CosyVoice2-0.5B",
+    "ckpt": null
+  },
+  "anchors": {
+    "平淡": {
+      "spk_id": "calm",
+      "ref_wav": "/mnt/c/Everstay/models/refs/calm.wav",
+      "ref_text": "（填 calm.wav 里说的那句话）"
+    },
+    "撒娇": {
+      "spk_id": "coquettish",
+      "ref_wav": "/mnt/c/Everstay/models/refs/coquettish.wav",
+      "ref_text": "（填 coquettish.wav 里说的那句话）"
+    },
+    "生气": {
+      "spk_id": "angry",
+      "ref_wav": "/mnt/c/Everstay/models/refs/angry.wav",
+      "ref_text": "（填 angry.wav 里说的那句话）"
+    },
+    "劳累": {
+      "spk_id": "tired",
+      "ref_wav": "/mnt/c/Everstay/models/refs/tired.wav",
+      "ref_text": "（填 tired.wav 里说的那句话）"
+    },
+    "开心": {
+      "spk_id": "happy",
+      "ref_wav": "/mnt/c/Everstay/models/refs/happy.wav",
+      "ref_text": "（填 happy.wav 里说的那句话）"
+    },
+    "惊讶": {
+      "spk_id": "surprised",
+      "ref_wav": "/mnt/c/Everstay/models/refs/surprised.wav",
+      "ref_text": "（填 surprised.wav 里说的那句话）"
+    },
+    "愧疚": {
+      "spk_id": "guilty",
+      "ref_wav": "/mnt/c/Everstay/models/refs/guilty.wav",
+      "ref_text": "（填 guilty.wav 里说的那句话）"
+    },
+    "困": {
+      "spk_id": "sleepy",
+      "ref_wav": "/mnt/c/Everstay/models/refs/sleepy.wav",
+      "ref_text": "（填 sleepy.wav 里说的那句话）"
+    }
+  },
+  "default_anchor": "平淡",
+  "spk_cache_dir": "/mnt/c/Everstay/companion-ui/runtime/spk_cache",
+  "sampling": {
+    "seed": 42,
+    "speed": 1.0
+  },
+  "server": {
+    "host": "127.0.0.1",
+    "port": 28123,
+    "out_dir": "/mnt/c/Everstay/companion-ui/语音缓存"
+  },
+  "limits": {
+    "max_chars": 120
+  }
+}
