@@ -71,6 +71,8 @@
 
 ## 目录结构
 
+> 旧版 tkinter 工具（`api_brain/api_brain_gui.pyw`、`manager/admin_tool.pyw`）仅作兼容保留，界面与主程序不统一；日常配置请优先使用开发者管理台（`api_brain\记忆可视化.bat`）。
+
 ```
 ├─ api_brain/                 大脑与技术配置
 │   ├─ brain.py               核心编排（轮询消息 → 调 LLM → 生成回复）
@@ -85,7 +87,7 @@
 │   ├─ impression_card.py     印象卡
 │   ├─ timeliness.py          时效层 + 生活锚点回写
 │   ├─ memory_viz_server.py   开发者管理台服务（:18977）
-│   ├─ api_brain_gui.pyw      管理 GUI（面板）
+│   ├─ api_brain_gui.pyw      旧版 tkinter 管理面板（legacy；日常配置请用开发者管理台）
 │   └─ static/mem_viz.html    管理台前端
 ├─ companion-ui/               UI 层 + 运行时\n│   ├─ 人格/                   当前角色：设定.md / 生活锚点.md / 生活素材.md + 头像（不入库）\n│   ├─ 记忆/                   记忆网络与记忆文件（与人格并列，不入库）
 │   ├─ sim_chat_web.pyw       主力聊天窗
@@ -93,7 +95,7 @@
 │   ├─ ui/                    前端（index.html / app.js / 插件面板）
 │   ├─ runtime/               看护 / 收尾链 / QQ 桥
 │   └─ tools/                 工具（图标 / 快捷方式 / 性能探针）
-├─ manager/                   管理后台（admin_tool.pyw）
+├─ manager/                   旧版 QQ 联系人管理（legacy，admin_tool.pyw）
 ├─ setup.py                   首次运行初始化向导（命令行）
 ├─ setup_gui.pyw / setup.html 初始化向导（图形窗口）
 ├─ 初始化.bat / 启动.bat / 停止.bat / 重置数据.bat（只清初始化数据，先备份）

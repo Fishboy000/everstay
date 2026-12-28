@@ -134,7 +134,7 @@ window.addEventListener('keydown', e => {
   handleHotkey(e);
 });
 let AVA = "avatar/default_avatar.png";   // 默认头像；get_init 下发实例头像后覆盖（开源解耦 W4）
-let NICK_ME = '示例用户', NICK_AI = '小满';
+let NICK_ME = '示例用户', NICK_AI = '小满', PROFILE = '';
 // 昵称由 get_init 覆盖（对齐 sim_chat.pyw NICK_ME/NICK_AI，改昵称只改一处）
 const feed = document.getElementById('feed');
 const msgs = document.getElementById('msgs');
@@ -206,6 +206,9 @@ function setWorld(mode, _revert){
   worldMode = mode;
   document.body.classList.toggle('world-one', one);
   document.body.classList.toggle('world-sim', mode !== 'online');
+  /* 2026-12-28：暖色（琥珀）只给「线下 / 那边」——一界线下=sim_face，两界非 online；
+     一界线上（sim_phone）不再挂 world-warm，避免线上/线下同色 + 浅色主题被强改暗色 */
+  document.body.classList.toggle('world-warm', one ? (mode === 'sim_face') : (mode !== 'online'));
   document.body.classList.toggle('mode-phone', mode === 'sim_phone');
   document.body.classList.toggle('mode-face', mode === 'sim_face');
   document.body.classList.toggle('line-online', one && mode === 'sim_phone');
@@ -214,10 +217,10 @@ function setWorld(mode, _revert){
     ? (NICK_AI + (mode === 'sim_face' ? ' · 线下' : ' · 线上'))
     : ((mode === 'online') ? NICK_AI : '那边');
   if(inp){
-    if(one) inp.placeholder = (mode === 'sim_face')
+    if(one) inp.setAttribute('placeholder', (mode === 'sim_face')
       ? ('当面跟 ' + NICK_AI + ' 说点什么…')
-      : ('给 ' + NICK_AI + ' 发条消息…');
-    else inp.placeholder = '跟' + NICK_AI + '说点什么…';
+      : ('给 ' + NICK_AI + ' 发条消息…'));
+    else inp.setAttribute('placeholder', '跟' + NICK_AI + '说点什么…');
   }
   if(window.WarpUI && WarpUI.applyMode) WarpUI.applyMode(mode);   // 控件显隐归插件自己（04 §2.1）
   if(window.BackgroundUI && BackgroundUI.applyMode) BackgroundUI.applyMode(mode);   // 聊天背景随线路切换（background 插件）
@@ -233,7 +236,7 @@ function setWorld(mode, _revert){
   if(Bridge.set_ui_mode){   // 返回值 = 服务端是否真写盘（桌面 True/False；手机 true/false）
     Promise.resolve(Bridge.set_ui_mode(mode)).then(ok => {
       if(!ok && worldMode === mode && !_revert){   // 被拒：两界 QQ 链路在线时不许切穿越线 / 写盘失败
-        toast(one ? '状态没切成功，请稍后再试' : '世界没切成功：QQ 链路在线时不能进穿越线');
+        toast(one ? '状态没切成功，请稍后再试' : '世界没切成功：QQ 链路在线时不能进穿越线', 'err');
         if(prev !== mode) setWorld(prev, true);    // 回退界面（否则「界面切了、.ui_state.json 没写」）
       } else if(Bridge.reload_on_mode){
         // 手机端：**等写盘结果回来**再按新 mode 重载历史 —— 否则 GET /api/history 会抢在
@@ -245,6 +248,7 @@ function setWorld(mode, _revert){
     Bridge.reload_on_mode();   // 无写盘通道时仍按当前 world 重载一次
   }
   syncHeartbeat();
+  if(feed && feed.children.length === 1 && feed.querySelector('.empty-hero')) _showEmptyHero();   // 空态欢迎屏跟随线路文案
   sync();
 }
 function syncHeartbeat(){
@@ -300,11 +304,12 @@ let draftTimer = null;
 
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 /* Bridge 调用失败提示：给 fire-and-forget 的 .then 链补 catch，防 unhandled rejection（静态体检 ★2） */
-function _bridgeFail(e){ try{ toast('操作失败：' + ((e && e.message) || e)); }catch(_){} }
-function toast(t){
+function _bridgeFail(e){ try{ toast('操作失败：' + ((e && e.message) || e), 'err'); }catch(_){} }
+function toast(t, kind){
   const el = document.getElementById('toast');
-  el.textContent = t; el.classList.add('on');
-  clearTimeout(el._h); el._h = setTimeout(()=>el.classList.remove('on'), 1800);
+  el.textContent = t;
+  el.className = 'on' + (kind ? (' t-' + kind) : '');
+  clearTimeout(el._h); el._h = setTimeout(()=>{ el.className = ''; }, kind === 'err' ? 2600 : 1800);
 }
 
 /* ---------- 渲染 ---------- */
@@ -385,7 +390,19 @@ function renderTokens(tokens){
   }
   return h;
 }
-function itemHtml(it){
+/* 连续消息合并（2026-12-28）：同一角色、5 分钟内、无引用回复的连续消息不重复头像/名字 */
+function _msgGrouped(prev, it){
+  if(!prev || !it || prev.t !== 'msg' || it.t !== 'msg') return false;
+  if(prev.who !== it.who) return false;
+  if((prev.name || '') !== (it.name || '')) return false;
+  if(prev.reply_to || it.reply_to) return false;
+  const a = Date.parse(prev.ts || ''), b = Date.parse(it.ts || '');
+  if(isNaN(a) || isNaN(b)) return false;
+  const d = b - a;
+  return d >= 0 && d <= 5 * 60 * 1000;
+}
+
+function itemHtml(it, cont){
   if(it.t === 'sep') return `<div class="daysep"><span>${esc(it.label)}</span></div>`;
   if(it.t === 'sys'){
     const act = it.action === 'retry'
@@ -419,10 +436,10 @@ function itemHtml(it){
   } else {
     bubble = `<div class="bbl"${full?` title="${full}"`:''}><span class="txt">${body}</span></div>`;
   }
-  return `<div class="row ${me?'me':''}">
-    ${me?'':(it.name ? `<div class="av ph"></div>` : `<img class="av" src="${AVA}" alt="">`)}
+  return `<div class="row ${me?'me':''}${cont?' cont':''}">
+    ${(me||cont)?'':(it.name ? `<div class="av ph"></div>` : `<img class="av" src="${AVA}" alt="">`)}
     <div class="body-col">
-      ${me?'':`<div class="who${it.name?' side':''}">${esc(whoName)}</div>`}
+      ${(me||cont)?'':`<div class="who${it.name?' side':''}">${esc(whoName)}</div>`}
       ${rq}
       ${bubble}
       ${me && it.seq ? `<button class="recall" data-seq="${esc(it.seq)}" title="撤回并重新编辑">撤回</button>` : ''}
@@ -441,9 +458,51 @@ function playLive(el){
   el.addEventListener('animationend', off, {once:true});
   setTimeout(() => { if(el.classList.contains('live')) off(); }, 400);
 }
+let lastMsgMeta = null;   // 上一条（用于连续消息合并）
+
+/* ---------- 空聊天态欢迎屏（2026-12-28） ---------- */
+function _lineLabel(){
+  if(_isOneWorld()) return worldMode === 'sim_face' ? '线下' : '线上';
+  return worldMode === 'online' ? '线上' : '那边';
+}
+function _emptyHeroHtml(){
+  const sub = (PROFILE ? PROFILE + ' · ' : '') + _lineLabel();
+  return `<div class="empty-hero">`
+    + `<div class="eh-ring"><img src="${esc(AVA)}" alt=""></div>`
+    + `<div class="eh-name">${esc(NICK_AI)}</div>`
+    + `<div class="eh-sub">${esc(sub)}</div>`
+    + `<div class="eh-line">今天想聊点什么？</div>`
+    + `<div class="eh-chips">`
+    + `<button class="eh-chip" type="button" data-t="最近怎么样？">最近怎么样？</button>`
+    + `<button class="eh-chip" type="button" data-t="今天过得还好吗？">今天过得还好吗？</button>`
+    + `<button class="eh-chip" type="button" data-t="晚上吃点什么？">晚上吃点什么？</button>`
+    + `</div>`
+    + `<div class="eh-hint">她也会在某个安静下来的时刻主动找你</div>`
+    + `</div>`;
+}
+function _bindEmptyHero(){
+  feed.querySelectorAll('.eh-chip').forEach(b => b.addEventListener('click', () => {
+    inp.textContent = b.getAttribute('data-t') || '';
+    inp.dispatchEvent(new Event('input'));
+    inp.focus();
+  }));
+  const ring = feed.querySelector('.eh-ring');
+  if(ring) ring.addEventListener('click', openHero);
+}
+function _showEmptyHero(){
+  if(!feed) return;
+  feed.innerHTML = _emptyHeroHtml();
+  _bindEmptyHero();
+}
+
 function appendItem(it){
-  feed.insertAdjacentHTML('beforeend', itemHtml(it));
+  const hero = feed.querySelector('.empty-hero');
+  if(hero) hero.remove();
+  const cont = _msgGrouped(lastMsgMeta, it);
+  const html = itemHtml(it, cont);
+  feed.insertAdjacentHTML('beforeend', html);
   const el = feed.lastElementChild;
+  lastMsgMeta = (it.t === 'msg') ? it : null;
   /* 入场动画只在"单条新到达"时播：批量历史（renderItems）不给 .live，天然无动画。
      ⚠️ 别改成"渲染期间加 no-anim 再摘"——摘掉瞬间 animation none→fade 会重播（实测 160 条全重新起跑）。 */
   if(it.t === 'msg'){
@@ -453,18 +512,22 @@ function appendItem(it){
   msgs.scrollTop = msgs.scrollHeight;
   searchAfterRender();
   if(phoneOpen){ const pf = document.getElementById('pffeed'); if(pf){
-    pf.insertAdjacentHTML('beforeend', itemHtml(it));   // 小手机浮层同步同一份消息
+    pf.insertAdjacentHTML('beforeend', itemHtml(it, cont));   // 小手机浮层同步同一份消息
     if(it.t === 'msg') playLive(pf.lastElementChild);
   } }
 }
 function renderItems(items){
   feed.innerHTML = '';
   msgItems = [];
+  lastMsgMeta = null;
   for(const it of (items||[])){
-    feed.insertAdjacentHTML('beforeend', itemHtml(it));
+    const cont = _msgGrouped(lastMsgMeta, it);
+    feed.insertAdjacentHTML('beforeend', itemHtml(it, cont));
     const el = feed.lastElementChild;
+    lastMsgMeta = (it.t === 'msg') ? it : null;
     if(it.t === 'msg') msgItems.push({who:it.who, text:it.text || tokensPlain(it.tokens) || ((it.images && it.images.length) ? '[图片]' : ''), ts:it.ts||'', tokens:it.tokens||null, el, self:it.who==='me', seq:it.seq||null, name:it.name||null});
   }
+  if(!feed.children.length) _showEmptyHero();
   msgs.scrollTop = msgs.scrollHeight;
   searchAfterRender();
   if(phoneOpen){ const pf = document.getElementById('pffeed'); if(pf) pf.innerHTML = feed.innerHTML; }
@@ -754,6 +817,8 @@ function renderRecents(list){
   const all = Array.isArray(list) ? list : [];
   const arr = all.slice(0, 8);   // 常用栏固定 8 个，与下方主网格同列同行、不出横滚；底层仍存全量
   recentFaces = arr;
+  const lab = document.getElementById('fpRecentLabel');
+  if(lab) lab.style.display = arr.length ? '' : 'none';
   if(!arr.length){ facerecents.classList.remove('on'); facerecents.innerHTML=''; return; }
   const nameOf = id => { const f = (faces||[]).find(x => x.id === id); return f ? f.name : '表情'; };
   facerecents.innerHTML = arr.map(id =>
@@ -1196,14 +1261,14 @@ function applyAggMs(m){
   document.querySelectorAll('#setpanel .tbtn[data-agg]').forEach(b =>
     b.classList.toggle('on', parseInt(b.dataset.agg,10) === m));
 }
-const SET_PAGE_LABELS = {appearance:'外观', notify:'消息提醒', startup:'启动',
-                         hotkeys:'快捷键', faces:'表情', log:'日志', voice:'语音', plugins:'插件管理'};
+const SET_PAGE_LABELS = {appearance:'外观', notify:'消息提醒', hotkeys:'快捷键',
+                         voice:'语音', general:'通用', plugins:'插件管理'};
 function showSetPage(name){
   const nav = document.getElementById('setnav');
   const back = document.getElementById('sback');
   const title = document.getElementById('settitle');
   document.querySelectorAll('#setpanel .setpage').forEach(p => p.style.display = 'none');
-  if(nav) nav.style.display = 'flex';
+  if(nav) nav.style.display = 'grid';   // 2026-12-28：主菜单两列磁贴（原 flex 竖排）
   if(back) back.style.display = 'none';
   if(title) title.textContent = '设置';
   if(name){
@@ -1371,7 +1436,7 @@ let ppPoll = null;
 function openParam(){
   parampool.classList.add('on'); parammask.classList.add('on');
   const st = document.getElementById('ppstatus');
-  st.innerHTML = '加载中…';
+  st.innerHTML = '<span class="sk-line w60"></span><span class="sk-line w40"></span>';   /* 加载骨架（2026-12-28） */
   refreshParamStatus();
   Bridge.get_params().then(r => {
     if(!r || r.error){ st.innerHTML = '<span class="pp-stale">读取失败：' + escMem((r && r.error) || '未知') + '</span>'; return; }
@@ -1922,6 +1987,7 @@ async function init(){
     worldMode = _defaultMode();
     document.body.classList.toggle('world-one', _isOneWorld());
     document.body.classList.toggle('world-sim', worldMode !== 'online');
+    document.body.classList.toggle('world-warm', _isOneWorld() ? (worldMode === 'sim_face') : (worldMode !== 'online'));
     document.body.classList.toggle('mode-phone', worldMode === 'sim_phone');
     await mountPlugins();          // 插件装载（地基）：按表渲染人物卡入口；拉表失败降级默认全开
     applyCaps(Bridge.caps);        // 动态按钮渲染后再按 caps 隐藏（手机端生效）
@@ -1949,6 +2015,9 @@ async function init(){
       if(typeof initData.autostart === 'boolean') document.getElementById('nastart').checked = initData.autostart;
       if(initData.nick_me) NICK_ME = initData.nick_me;
       if(initData.nick_ai) NICK_AI = initData.nick_ai;
+      PROFILE = initData.profile || '';
+      const pgName = document.getElementById('pgName');
+      if(pgName) pgName.textContent = NICK_AI;
       if(initData.ava) AVA = initData.ava;   // 开源解耦 W4：实例头像/人物卡副标题由服务端下发
       document.querySelectorAll('img[data-ava]').forEach(im => { im.src = AVA; });
       if(tname) tname.textContent = NICK_AI;
@@ -1958,7 +2027,18 @@ async function init(){
       if(pfTitle) pfTitle.textContent = NICK_AI + ' · 小手机';
       const hcsb = document.getElementById('hcsb');
       if(hcsb) hcsb.textContent = initData.profile || '';
-      if(inp) inp.placeholder = '跟' + NICK_AI + '说点什么…';
+      if(inp) inp.setAttribute('placeholder', '跟' + NICK_AI + '说点什么…');
+    }
+    /* 减弱视觉效果开关（本地偏好，不依赖 Python 桥） */
+    const rfx = document.getElementById('nofx');
+    if(rfx){
+      let on = false; try{ on = localStorage.getItem('sim_reduce_fx') === '1'; }catch(_){}
+      rfx.checked = on;
+      document.body.classList.toggle('reduce-fx', on);
+      rfx.addEventListener('change', () => {
+        document.body.classList.toggle('reduce-fx', rfx.checked);
+        try{ localStorage.setItem('sim_reduce_fx', rfx.checked ? '1' : '0'); }catch(_){}
+      });
     }
     if(Bridge.get_ui_mode){                     // 世界状态：启动恢复上次世界 + 续心跳（非法/不允许 → 当前形态默认态）
       const m = await Bridge.get_ui_mode();

@@ -225,29 +225,95 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
 .cfg-plug-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2a2d33}
 .cfg-plug-row:last-child{border-bottom:none}
 @media(max-width:760px){.cfg-grid{grid-template-columns:1fr}.cfg-mode-row{grid-template-columns:1fr}}
+/* ================================================================
+   2026-12-28 视觉收口：与主应用共用一套深色 token；导航去 emoji、双层页签分层
+   ================================================================ */
+:root{
+  --bg:#131418; --panel:#1a1c21; --panel2:#212429; --raise:#2a2d34;
+  --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+  --text:#e9eaec; --dim:#9ba1a8; --dim2:#828a93;
+  --accent:#2eb872; --accent2:#3fd68a; --accent-fill:#1c8552; --accent-fill2:#146640;
+  --accent-soft:rgba(46,184,114,.12); --accent-line:rgba(46,184,114,.32); --accent-text:#6fe0a6;
+  color-scheme:dark;
+}
+body{background:var(--bg);color:var(--text)}
+header{padding:12px 22px;background:#15161a;border-bottom:1px solid var(--line);gap:14px}
+header h1{font-family:'LXGW WenKai','Microsoft YaHei',sans-serif;font-size:17px;font-weight:600;letter-spacing:.05em}
+header .muted{color:var(--dim2)}
+/* 一级导航：主导航，底部高亮条 */
+.topnav{background:#15161a;border-bottom:1px solid var(--line);padding:0 18px;gap:2px}
+.topnav .tn{padding:11px 14px;color:var(--dim);font-size:13.5px;border-bottom:2px solid transparent;transition:color .15s}
+.topnav .tn:hover{color:var(--text)}
+.topnav .tn.active{color:var(--accent-text);border-bottom-color:var(--accent2);background:transparent;font-weight:600}
+/* 二级导航：胶囊 chips，与一级拉开层级 */
+.tabs{background:transparent;border-bottom:0;padding:12px 20px 0;gap:6px;flex-wrap:wrap}
+.tab{padding:6px 14px;border:1px solid var(--line);border-radius:999px;color:var(--dim);font-size:13px;border-bottom:1px solid var(--line);background:transparent;transition:background .15s,border-color .15s,color .15s}
+.tab:hover{color:var(--text);border-color:var(--line2)}
+.tab.active{color:var(--accent-text);border-color:var(--accent-line);background:var(--accent-soft);border-bottom-color:var(--accent-line);font-weight:600}
+.group.active > .page, .page{padding:14px 20px 28px}
+.card,.entry-card,.pmsg,.cand-card{background:var(--panel);border-color:var(--line);border-radius:14px}
+.card h3{font-size:14.5px;letter-spacing:.02em}
+.muted{color:var(--dim)}
+input[type=text],textarea,select{background:var(--panel2);border-color:var(--line);color:var(--text);border-radius:10px}
+input[type=text]:focus,textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);outline:none}
+input[type=checkbox]{accent-color:var(--accent)}
+button{border-radius:10px;background:linear-gradient(140deg,var(--accent-fill),var(--accent-fill2));font-weight:600;transition:filter .15s}
+button:hover{filter:brightness(1.08);background:linear-gradient(140deg,var(--accent-fill),var(--accent-fill2))}
+button.ghost{background:var(--raise);border:1px solid var(--line2);color:var(--dim);font-weight:500}
+button.ghost:hover{border-color:var(--accent-line);color:var(--text);background:#33363d;filter:none}
+button:disabled{opacity:.45;cursor:not-allowed}
+.stat-box{background:var(--panel2);border-color:var(--line);border-radius:12px}
+.stat-box .n{color:var(--accent2)}
+#prefix{background:var(--panel2);border-color:var(--accent-line);color:var(--accent-text);border-radius:10px}
+.tag{border-radius:6px}
+/* 对话实测：实时对话区做成气泡流容器 */
+.dt-chat{background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.dt-chat > .muted{display:flex;align-items:center;justify-content:center;height:100%;color:var(--dim2)}
+.dt-msg{border-radius:14px;padding:9px 13px;line-height:1.6}
+.dt-msg .who{font-size:11px;color:var(--dim2);margin-bottom:2px}
+.dt-msg.him{align-self:flex-end;background:linear-gradient(140deg,var(--accent-fill),var(--accent-fill2));border:0;color:#fff}
+.dt-msg.him .who{color:rgba(255,255,255,.65)}
+.dt-msg.her{align-self:flex-start;background:var(--panel);border:1px solid var(--line2);color:var(--text)}
+.dt-msg.system,.dt-msg.dry{border-radius:999px;padding:5px 14px;font-size:12px}
+.dt-state{border-radius:999px}
+.opcard,.pres,#gdetail{background:var(--panel2);border-color:var(--line);border-radius:12px}
+/* 窄窗口适配 */
+@media (max-width:1100px){
+  .dev-grid{grid-template-columns:1fr}
+  header{padding:10px 16px}
+  .topnav{padding:0 10px}
+  .topnav .tn{padding:10px 11px;font-size:13px}
+  .tabs{padding:10px 14px 0}
+  .page{padding:12px 14px 24px}
+}
+@media (max-width:760px){
+  .tabs{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tab{flex:0 0 auto}
+  header h1{font-size:15px}
+}
 </style></head>
 <body>
-<header><h1>🛠️ Everstay · 开发者管理平台</h1>
+<header><h1>Everstay · 开发者管理平台</h1>
 <span class="muted" id="stat"></span></header>
 <div class="topnav" id="topnav">
-  <div class="tn active" data-top="memory">🧠 记忆网络</div>
-  <div class="tn" data-top="provider">🔌 模型服务</div>
-  <div class="tn" data-top="user">👤 我的信息</div>
-  <div class="tn" data-top="world">🌍 世界观</div>
-  <div class="tn" data-top="time">📅 时间线</div>
-  <div class="tn" data-top="lexicon">📚 生活词表</div>
-  <div class="tn" data-top="persona">🧬 人格与规则</div>
-  <div class="tn" data-top="runtime">🧩 玩法与插件</div>
+  <div class="tn active" data-top="memory">记忆网络</div>
+  <div class="tn" data-top="provider">模型服务</div>
+  <div class="tn" data-top="user">我的信息</div>
+  <div class="tn" data-top="world">世界观</div>
+  <div class="tn" data-top="time">时间线</div>
+  <div class="tn" data-top="lexicon">生活词表</div>
+  <div class="tn" data-top="persona">人格与规则</div>
+  <div class="tn" data-top="runtime">玩法与插件</div>
 </div>
 <div class="tabs" id="memTabs">
-<div class="tab active" data-tab="devtest">🧪 对话实测</div>
-<div class="tab" data-tab="recall">🔍 记忆检索</div>
-<div class="tab" data-tab="entries">📋 记忆条目</div>
-<div class="tab" data-tab="maint">🧠 记忆维护</div>
-<div class="tab" data-tab="habits">🤝 默契固化</div>
-<div class="tab" data-tab="graph">🕸️ 网络图</div>
-<div class="tab" data-tab="anchor">🧷 锚点体检</div>
-<div class="tab" data-tab="check">🩺 网络体检</div>
+<div class="tab active" data-tab="devtest">对话实测</div>
+<div class="tab" data-tab="recall">记忆检索</div>
+<div class="tab" data-tab="entries">记忆条目</div>
+<div class="tab" data-tab="maint">记忆维护</div>
+<div class="tab" data-tab="habits">默契固化</div>
+<div class="tab" data-tab="graph">网络图</div>
+<div class="tab" data-tab="anchor">锚点体检</div>
+<div class="tab" data-tab="check">网络体检</div>
 </div>
 <div id="group-memory" class="group active">
 

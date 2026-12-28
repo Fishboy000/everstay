@@ -1,6 +1,7 @@
 /* ============ 穿越模式（阶段3）：模拟线世界 ============ */
-/* 模拟线配色：琥珀暖调（那边=傍晚台灯下的感觉），与线上绿明显区分 */
-body.world-sim{
+/* 暖色主题（线下 / 那边）：类由 app.js setWorld 按线路挂（body.world-warm）。
+   2026-12-28：不再用 body.world-sim（一界线上也带 world-sim，会被误染成琥珀色；浅色主题也会被强行盖成暗色） */
+body.world-warm{
   --bg:#171410; --panel:#1f1a13; --panel2:#272117; --raise:#322a1c;
   --line:#3a3226; --line2:#4a3f2c; --hover:#3a3120; --text:#f0e6d4; --dim:#c9bba4; --dim2:#a0917c;
   --accent:#e8a04c; --accent2:#f5bd6e; --accent-deep:#a9681f;
@@ -9,11 +10,32 @@ body.world-sim{
   --accent-ring-glow:rgba(232,160,76,.22); --accent-grad2:#d98b2e;
   --accent-btn-soft:rgba(232,160,76,.16); --accent-btn-line:rgba(232,160,76,.5);
   --accent-check:#e8a04c; --accent-text-deep:#8a5414; --accent-lite:#ffd9a0; --accent-lite2:#f5c37a;
+  --accent-fill:#b45309; --accent-fill2:#9a4407;   /* 实心填充：白字对比度 ≥ 5.0 */
   --scroll-thumb:color-mix(in srgb,var(--accent) 38%,transparent); --scroll-thumb-hi:color-mix(in srgb,var(--accent) 68%,transparent);
   --bub-me:linear-gradient(140deg,var(--accent),var(--accent-deep)); --bub-me-fg:#1c1206;
+  --bub-me-ts:rgba(0,0,0,.55);
 }
-body.world-sim .tname{color:var(--accent-text)}
-body.world-sim #herocard{background:var(--panel)}
+/* 浅色主题 + 暖色线：给一整组浅暖色，别再把页面劈成“浅灰顶栏 + 暗棕聊天区” */
+html[data-theme="light"] body.world-warm{
+  --bg:#f7f2ea; --panel:#fbf7f0; --panel2:#fffdf8; --raise:#efe6d8; --hover:#e8dccb;
+  --line:rgba(80,50,20,.10); --line2:rgba(80,50,20,.18);
+  --text:#2b2118; --dim:#7a6650; --dim2:#8b785f;
+  --side-bg:linear-gradient(180deg,#fbf7f0,#f4ecdf);
+  --top-bg:rgba(251,247,240,.86); --sbar-bg:rgba(251,247,240,.92);
+  --composer-bg:rgba(251,247,240,.9); --sys-bg:rgba(120,70,20,.045);
+  --accent:#c96a1c; --accent2:#e08a35; --accent-deep:#9a4f10;
+  --accent-soft:rgba(201,106,28,.10); --accent-line:rgba(201,106,28,.28);
+  --accent-text:#9a4f10; --accent-glow:rgba(224,138,53,.9);
+  --accent-ring-glow:rgba(201,106,28,.22); --accent-grad2:#b55e18;
+  --accent-btn-soft:rgba(201,106,28,.14); --accent-btn-line:rgba(201,106,28,.5);
+  --accent-check:#c96a1c; --accent-text-deep:#8a4208; --accent-lite:#ffd9a0; --accent-lite2:#f5c37a;
+  --accent-fill:#b45309; --accent-fill2:#9a4407;
+  --scroll-thumb:color-mix(in srgb,var(--accent) 42%,transparent); --scroll-thumb-hi:color-mix(in srgb,var(--accent) 70%,transparent);
+  --bub-me:linear-gradient(140deg,#f6bd7c,#e39a4c); --bub-me-fg:#2b1a07;
+  --bub-me-ts:rgba(43,26,7,.62);
+}
+body.world-warm .tname{color:var(--accent-text)}
+body.world-warm #herocard{background:var(--panel)}
 
 /* 小手机浮层打开：主界面输入区锁住（3.4 硬要求） */
 body.mode-phone #composer{pointer-events:none; opacity:.35; filter:grayscale(.7)}

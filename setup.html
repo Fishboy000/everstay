@@ -281,10 +281,12 @@ select.input{height:39px;padding-top:0;padding-bottom:0;line-height:37px;cursor:
 }
 .btn-ghost{background:transparent;border:1px solid var(--line2);color:var(--dim)}
 .btn-ghost:hover{color:var(--text);border-color:var(--line2);background:var(--raise)}
-.btn-primary{background:var(--accent-btn);color:#fff;box-shadow:0 4px 16px rgba(46,184,114,.3)}
+.btn-primary{background:linear-gradient(140deg,#1c8552,#146640);color:#fff;box-shadow:0 4px 16px rgba(28,133,82,.3)}
 .btn-primary:hover{filter:brightness(1.08)}
 .btn-primary:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
-.btn-wide{flex:1}
+/* 主按钮不再横跨整窗：限宽靠右（上一步在左，下一步/完成在右） */
+.btn-wide{flex:0 0 auto;min-width:220px;padding-left:32px;padding-right:32px}
+#btnNext{margin-left:auto}
 .btn-sm{padding:8px 16px;border-radius:9px;border:none;cursor:pointer;font-size:12.5px;font-family:inherit;font-weight:600;transition:.18s}
 .btn-sm:disabled{opacity:.5;cursor:not-allowed}
 .btn-guide{background:linear-gradient(145deg,#4a7fe0,var(--guide-deep));color:#fff;box-shadow:0 4px 14px rgba(74,127,224,.28)}
@@ -852,6 +854,14 @@ function renderSide(){
 }
 
 /* ---------- provider 渲染 ---------- */
+/* 卡片主标题用显示名（去掉括号注释与「API/官方/开放平台」后缀），原始 label 仍作副标题 */
+function provDispName(p){
+  var lab = String((p && p.label) || (p && p.name) || '');
+  lab = lab.replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '');
+  lab = lab.replace(/\s*(API|官方|开放平台)\s*$/i, '').trim();
+  if (p && p.name === 'custom') return '自定义接口';
+  return lab || (p && p.name) || '';
+}
 function renderProviders(){
   var grid = el('provGrid');
   grid.innerHTML = '';
@@ -859,12 +869,13 @@ function renderProviders(){
     var isLocal = isLocalProvider(p);
     var needKey = isLocal ? '本地无需密钥' : (p.api_key_env ? ('环境变量 ' + p.api_key_env) : (p.api_key ? '内置凭据' : '需填 Key'));
     var free = isLocal;
+    var disp = provDispName(p);
     var card = document.createElement('div');
     card.className = 'prov' + (p.name === state.provider ? ' sel' : '');
     card.innerHTML =
       '<div class="chk"></div>'
-      + '<div class="pn">' + esc(p.name) + (free ? '<span class="free">本地免费</span>' : '') + '</div>'
-      + '<div class="pl">' + esc(p.label || p.name) + '</div>'
+      + '<div class="pn">' + esc(disp) + (free ? '<span class="free">本地免费</span>' : '') + '</div>'
+      + ((p.label && p.label !== disp) ? ('<div class="pl">' + esc(p.label) + '</div>') : '')
       + '<div class="pm">'
       +   '<span>模型 <code>' + esc(p.model || (p.name === 'custom' ? '自行填写' : 'auto')) + '</code></span>'
       +   '<span>密钥 ' + esc(needKey) + '</span>'

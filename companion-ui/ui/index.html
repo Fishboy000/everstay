@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>小满</title>
+<title>Everstay</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="liquid-slider.css">
 </head>
@@ -15,7 +15,7 @@
     <button class="hc-close" id="hcclose" title="关闭 (Esc)">✕</button>
     <div class="hc-scroll">
     <div class="ring"><img data-ava src="avatar/default_avatar.png" alt="头像"></div>
-    <div class="hc-nm" id="hcName">小满</div>
+    <div class="hc-nm" id="hcName">…</div>
     <div class="hc-sb" id="hcsb"></div>
     <div class="pill st-busy" id="pill"><span class="dot"></span><span class="pt" id="pilltext">连接中…</span></div>
     <div id="hcbtns"></div>
@@ -28,7 +28,7 @@
         <img data-ava src="avatar/default_avatar.png" alt="头像">
       </button>
       <div>
-        <div class="tname" id="tname">小满</div>
+        <div class="tname" id="tname">…</div>
         <div class="tstatus" id="tstatus">连接中…</div>
       </div>
       <div class="sp"></div>
@@ -49,11 +49,9 @@
       <div id="setnav">
         <button class="snav" data-page="appearance">外观 <span class="arr">›</span></button>
         <button class="snav" data-page="notify">消息提醒 <span class="arr">›</span></button>
-        <button class="snav" data-page="startup">启动 <span class="arr">›</span></button>
         <button class="snav" data-page="hotkeys">快捷键 <span class="arr">›</span></button>
-        <button class="snav" data-page="faces">表情 <span class="arr">›</span></button>
-        <button class="snav" data-page="log">日志 <span class="arr">›</span></button>
         <button class="snav" data-page="voice">语音 <span class="arr">›</span></button>
+        <button class="snav" data-page="general">通用 <span class="arr">›</span></button>
         <button class="snav" data-page="plugins">插件管理 <span class="arr">›</span></button>
       </div>
       <div class="setpage" id="page-appearance">
@@ -83,19 +81,21 @@
           <button class="tbtn" data-sep="20">20分</button>
           <button class="tbtn" data-sep="0">关闭</button>
         </div>
+        <div class="ssec">表情</div>
+        <div class="srow"><button class="sbtn" id="clearrecents" title="清空最近使用表情记录">清空最近使用表情</button></div>
       </div>
       <div class="setpage" id="page-notify">
         <div class="ssec">消息提醒（窗口不在前台时）</div>
         <label class="srow"><input type="checkbox" id="nflash"> 任务栏闪烁</label>
         <label class="srow"><input type="checkbox" id="nsound"> 提示音</label>
-        <label class="srow"><input type="checkbox" id="ntoast"> 系统通知（toast）</label>
+        <label class="srow"><input type="checkbox" id="ntoast"> 系统通知（桌面弹窗）</label>
         <div class="srow" id="sndpick">
           <span style="color:var(--dim)">音效</span>
           <select id="sndsel" style="flex:1; min-width:0"></select>
           <button class="sbtn" id="sndprev" title="试听当前选中音效">▶ 试听</button>
         </div>
-        <div class="ssec" style="margin-top:14px">发送等待（聚合倒计时）</div>
-        <div class="srow" style="flex-wrap:wrap; gap:6px">
+        <div class="ssec">发送等待（聚合倒计时）</div>
+        <div class="srow" id="aggbtns">
           <button class="tbtn" data-agg="5">5秒</button>
           <button class="tbtn" data-agg="10">10秒</button>
           <button class="tbtn" data-agg="15">15秒</button>
@@ -105,24 +105,21 @@
         </div>
         <div class="shint">不限时：不倒计时，消息先攒着，按 Ctrl+Enter 或「立即发送」一次性发出</div>
       </div>
-      <div class="setpage" id="page-startup">
+      <div class="setpage" id="page-general">
         <div class="ssec">启动</div>
         <label class="srow"><input type="checkbox" id="nastart"> 开机自动启动（最小形态）</label>
         <div class="shint" id="ahint"></div>
+        <div class="ssec" style="margin-top:14px">日志</div>
+        <div class="srow"><button class="sbtn" id="blog" title="用记事本打开 sim_web.log">打开运行日志</button></div>
+        <div class="ssec" style="margin-top:14px">视觉效果</div>
+        <label class="srow"><input type="checkbox" id="nofx"> 减弱视觉效果（关闭毛玻璃 / 噪点 / 背景光斑）</label>
+        <div class="shint">低配电脑或远程桌面下更流畅；不影响深/浅色与主题色。</div>
       </div>
       <div class="setpage" id="page-hotkeys">
         <div class="ssec">快捷键</div>
         <div class="shint" id="hknote">仅窗口内生效（WebView2 无全局热键，失焦收不到）；录制时按 Esc 取消</div>
         <div id="hklist"></div>
         <div class="srow"><button class="sbtn" id="hkreset" title="恢复默认快捷键">恢复默认</button></div>
-      </div>
-      <div class="setpage" id="page-faces">
-        <div class="ssec">表情</div>
-        <div class="srow"><button class="sbtn" id="clearrecents" title="清空最近使用表情记录">清空最近使用表情</button></div>
-      </div>
-      <div class="setpage" id="page-log">
-        <div class="ssec">日志</div>
-        <div class="srow"><button class="sbtn" id="blog" title="用记事本打开 sim_web.log">打开日志</button></div>
       </div>
       <div class="setpage" id="page-voice">
         <div class="ssec">语音开关</div>
@@ -146,7 +143,7 @@
         <div class="ssec">当前状态</div>
         <div class="shint" id="vstate">加载中…</div>
         <div class="srow" style="margin-top:12px">
-          <button class="sbtn" id="vsave">保存并生效</button>
+          <button class="sbtn primary" id="vsave">保存并生效</button>
         </div>
       </div>
       <div class="setpage" id="page-plugins">
@@ -190,45 +187,57 @@
         <div class="pp-pane" id="ppane-pro">
           <label class="srow"><input type="checkbox" id="pproactive"> 让角色在没人说话时主动找你</label>
           <div class="pp-sub on" id="probox">
-            <div class="pp-divide">什么时候可能开口</div>
-            <div class="ssec">开口时间窗（只在这段时间里可能主动）</div>
-            <div class="prow">
-              <input id="pwind0" class="ptime" spellcheck="false" placeholder="09:00">
-              <span class="pp-hint">至</span>
-              <input id="pwind1" class="ptime" spellcheck="false" placeholder="23:00">
-            </div>
-            <div class="ssec">沉默满多少分钟才可能开口</div>
-            <input id="pidle" type="number" min="1" max="1440" step="1">
-            <div class="ssec">开机后先安静（分钟）—— 防止"一打开软件就弹出来"</div>
-            <input id="pboot" type="number" min="0" max="120" step="1">
-            <div class="ssec">两次主动之间至少隔多久（分钟）</div>
-            <input id="pgap" type="number" min="1" max="1440" step="1">
-            <div class="ssec">每天最多主动几条</div>
-            <input id="pmaxday" type="number" min="0" max="20" step="1">
-            <div class="ssec">一次最多连发几条</div>
-            <input id="pmaxrep" type="number" min="1" max="8" step="1">
-            <div class="ssec">每多少分钟抽一次概率（越小反应越快）</div>
-            <input id="pcheck" type="number" min="0.5" max="60" step="0.5">
-            <div class="ssec">主动开口时参考多少条聊天记录</div>
-            <input id="prohist" type="number" min="5" max="200" step="1">
-            <div class="pp-divide">概率 —— 越久越可能，但永远不保证</div>
-            <div class="ssec">沉默刚够门槛时的概率（下限，小概率也会早早想你）</div>
-            <input id="pfloor" type="number" min="0" max="1" step="0.01">
-            <div class="ssec">概率天花板（上限，别给到 1，留"这次不说"的余地）</div>
-            <input id="pceil" type="number" min="0" max="1" step="0.01">
-            <div class="ssec">从下限爬到上限要多久（分钟，越小越黏人）</div>
-            <input id="ptau" type="number" min="1" max="240" step="1">
-            <div class="pp-hint pp-curve" id="pcurve"></div>
-            <div class="pp-divide">话头掉了补一句（续话通道）</div>
-            <label class="srow"><input type="checkbox" id="pfollow"> 刚聊完、你突然不出声时，她可能再补一句</label>
-            <div class="pp-sub on" id="fobox">
-              <div class="ssec">你沉默多少分钟算"话头掉了"（下限）</div>
-              <input id="pfmin" type="number" min="1" max="60" step="1">
-              <div class="ssec">沉默超过多少分钟就不补了（上限，交给久别主动）</div>
-              <input id="pfmax" type="number" min="1" max="240" step="1">
-              <div class="ssec">补话概率</div>
-              <input id="pfchance" type="number" min="0" max="1" step="0.01">
-            </div>
+            <details class="pp-group" open>
+              <summary class="pp-group-h">什么时候可能开口</summary>
+              <div class="pp-group-b">
+                <div class="ssec">开口时间窗（只在这段时间里可能主动）</div>
+                <div class="prow">
+                  <input id="pwind0" class="ptime" spellcheck="false" placeholder="09:00">
+                  <span class="pp-hint">至</span>
+                  <input id="pwind1" class="ptime" spellcheck="false" placeholder="23:00">
+                </div>
+                <div class="ssec">沉默满多少分钟才可能开口</div>
+                <input id="pidle" type="number" min="1" max="1440" step="1">
+                <div class="ssec">开机后先安静（分钟）—— 防止"一打开软件就弹出来"</div>
+                <input id="pboot" type="number" min="0" max="120" step="1">
+                <div class="ssec">两次主动之间至少隔多久（分钟）</div>
+                <input id="pgap" type="number" min="1" max="1440" step="1">
+                <div class="ssec">每天最多主动几条</div>
+                <input id="pmaxday" type="number" min="0" max="20" step="1">
+                <div class="ssec">一次最多连发几条</div>
+                <input id="pmaxrep" type="number" min="1" max="8" step="1">
+                <div class="ssec">每多少分钟抽一次概率（越小反应越快）</div>
+                <input id="pcheck" type="number" min="0.5" max="60" step="0.5">
+                <div class="ssec">主动开口时参考多少条聊天记录</div>
+                <input id="prohist" type="number" min="5" max="200" step="1">
+              </div>
+            </details>
+            <details class="pp-group">
+              <summary class="pp-group-h">概率曲线 —— 越久越可能，但永远不保证</summary>
+              <div class="pp-group-b">
+                <div class="ssec">沉默刚够门槛时的概率（下限，小概率也会早早想你）</div>
+                <input id="pfloor" type="number" min="0" max="1" step="0.01">
+                <div class="ssec">概率天花板（上限，别给到 1，留"这次不说"的余地）</div>
+                <input id="pceil" type="number" min="0" max="1" step="0.01">
+                <div class="ssec">从下限爬到上限要多久（分钟，越小越黏人）</div>
+                <input id="ptau" type="number" min="1" max="240" step="1">
+                <div class="pp-hint pp-curve" id="pcurve"></div>
+              </div>
+            </details>
+            <details class="pp-group">
+              <summary class="pp-group-h">话头掉了补一句（续话通道）</summary>
+              <div class="pp-group-b">
+                <label class="srow"><input type="checkbox" id="pfollow"> 刚聊完、你突然不出声时，她可能再补一句</label>
+                <div class="pp-sub on" id="fobox">
+                  <div class="ssec">你沉默多少分钟算"话头掉了"（下限）</div>
+                  <input id="pfmin" type="number" min="1" max="60" step="1">
+                  <div class="ssec">沉默超过多少分钟就不补了（上限，交给久别主动）</div>
+                  <input id="pfmax" type="number" min="1" max="240" step="1">
+                  <div class="ssec">补话概率</div>
+                  <input id="pfchance" type="number" min="0" max="1" step="0.01">
+                </div>
+              </div>
+            </details>
           </div>
         </div>
         <div class="pp-restart" id="pprestart" style="display:none">⚠ 已改需重启大脑生效的项目：请重启窗口（或 brain）后生效</div>
@@ -283,7 +292,7 @@
           </button>
         </div>
         
-        <div id="facepanel"><div class="recents" id="facerecents"></div><div class="grid" id="facegrid"></div></div>
+        <div id="facepanel"><div class="fp-label" id="fpRecentLabel">最近使用</div><div class="recents" id="facerecents"></div><div class="fp-label">全部表情</div><div class="grid" id="facegrid"></div></div>
         <input type="file" id="imgfile" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
 
       </div>
@@ -297,7 +306,7 @@
 <!-- M1 鉴权（2026-10-21）：服务端返回 401 时由 bridge.js 显示；默认隐藏，不影响任何现有 id -->
 <div id="pinGate" hidden>
   <div class="pg-card">
-    <div class="pg-t">小 满</div>
+    <div class="pg-t" id="pgName">…</div>
     <div class="pg-s">请输入手机端 PIN</div>
     <input id="pinInput" type="tel" inputmode="numeric" maxlength="6"
            autocomplete="one-time-code" placeholder="6 位数字">
@@ -306,21 +315,21 @@
   </div>
 </div>
 <style>
-#pinGate{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.74);
+#pinGate{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.62);backdrop-filter:blur(6px);
   display:flex;align-items:center;justify-content:center}
 #pinGate[hidden]{display:none}
-#pinGate .pg-card{width:min(84vw,320px);background:#1b1d21;border:1px solid #333;
-  border-radius:16px;padding:22px 20px;text-align:center;color:#e9e9ec;
+#pinGate .pg-card{width:min(84vw,320px);background:var(--panel);border:1px solid var(--line2);
+  border-radius:16px;padding:22px 20px;text-align:center;color:var(--text);
   box-shadow:0 18px 60px rgba(0,0,0,.55);
   font-family:system-ui,-apple-system,"Microsoft YaHei",sans-serif}
-#pinGate .pg-t{font-size:19px;letter-spacing:.34em;margin-bottom:6px;color:#7fd6a5}
-#pinGate .pg-s{font-size:13px;color:#9aa0a6;margin-bottom:16px}
+#pinGate .pg-t{font-family:var(--font-title);font-size:22px;letter-spacing:.14em;margin-bottom:6px;color:var(--accent-text)}
+#pinGate .pg-s{font-size:13px;color:var(--dim);margin-bottom:16px}
 #pinGate input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;
-  border:1px solid #3a3f45;background:#111316;color:#e9e9ec;font-size:22px;
+  border:1px solid var(--line2);background:var(--panel2);color:var(--text);font-size:22px;
   text-align:center;letter-spacing:.36em;outline:none}
-#pinGate input:focus{border-color:#7fd6a5}
+#pinGate input:focus{border-color:var(--accent2);box-shadow:0 0 0 3px var(--accent-soft)}
 #pinGate button{margin-top:14px;width:100%;padding:11px;border:0;border-radius:10px;
-  background:#7fd6a5;color:#10221a;font-size:15px;font-weight:600}
+  background:linear-gradient(140deg,var(--accent-fill),var(--accent-fill2));color:#fff;font-size:15px;font-weight:600}
 #pinGate button:active{opacity:.82}
 #pinGate .pg-e{margin-top:10px;font-size:12px;color:#e2705f;min-height:16px}
 </style>
