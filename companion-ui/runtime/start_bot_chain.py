@@ -58,6 +58,8 @@ def start_bridge(dry: bool) -> bool:
         print("DRY: would start bot bridge %s (cwd=%s)"
               % (L.BOT_BRIDGE, L.BOT_BRIDGE.parent))
         return True
+    # 全新克隆没有 NapCat/（被 .gitignore）：先建目录，否则 open(bridge_direct.log) 会 FileNotFoundError
+    L.NAP.mkdir(parents=True, exist_ok=True)
     log = open(str(L.NAP / "bridge_direct.log"), "ab")
     subprocess.Popen([str(L.PYW), str(L.BOT_BRIDGE)], cwd=str(L.BOT_BRIDGE.parent),
                      stdout=log, stderr=log, creationflags=L.CREATE_NO_WINDOW)

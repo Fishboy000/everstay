@@ -464,8 +464,20 @@ WANT_VOICE_HINT = load_main_prompt_block("本轮·语音附加")
 #   为什么独立调：同一轮里"边写台词边判语气"会把注意力分掉，且「！」这类二义必须结合对方上一句才判得准。
 EMOTION_WHITELIST = ("平淡", "撒娇", "生气", "劳累", "开心", "惊讶", "愧疚", "困")
 
-# 情绪判断的兜底：判断失败一律回落这个（见 voice.emotion_judge.fallback_anchor）
+# 情绪判断的兜底：判断失败/关闭时回落这里（见 voice.emotion_judge.fallback_anchor；非法/缺省回落「平淡」）
 EMOTION_FALLBACK = "平淡"
+
+
+def emotion_fallback_anchor(cfg) -> str:
+    """语气锚点兜底：读 voice.emotion_judge.fallback_anchor；不在 EMOTION_WHITELIST 或缺省 → EMOTION_FALLBACK。"""
+    try:
+        jc = (voice_gate_cfg(cfg) or {}).get("emotion_judge") or {}
+        fb = str(jc.get("fallback_anchor") or "").strip()
+        if fb in EMOTION_WHITELIST:
+            return fb
+    except Exception:
+        pass
+    return EMOTION_FALLBACK
 
 
 def judge_emotion(cfg, provider, user_text, reply_text, timeout=None):
@@ -474,9 +486,11 @@ def judge_emotion(cfg, provider, user_text, reply_text, timeout=None):
     ⛔ **不走 call_api**：它把超时写死 25/45/90s 且自动重试，最坏 70s 才返回，
        会把语音链路拖死（而语音本来就只等十几秒）。这里单次、硬超时、失败即放弃。
     ✅ 只看「对方上一句 + 她这一轮」：语气是回应性的，只看回复会把「！」判反。
+    ⚙️ 读 voice.emotion_judge：enabled=false → 不判（返回 None，由调用方回落兜底锚点）；
+       timeout_seconds → 单次超时；fallback_anchor → 调用方 emotion_fallback_anchor(cfg) 用。
 
     返回：EMOTION_WHITELIST 内的词；任何失败（无 provider / 超时 / 解析不出 / 词越界）→ None，
-          调用方据此回落 EMOTION_FALLBACK，**绝不因此丢语音**。"""
+          调用方据此回落 emotion_fallback_anchor(cfg)，**绝不因此丢语音**。"""
     try:
         jc = (voice_gate_cfg(cfg) or {}).get("emotion_judge") or {}
         if not jc.get("enabled", True):
@@ -532,7 +546,7 @@ def judge_emotion(cfg, provider, user_text, reply_text, timeout=None):
         e = str((json.loads(m.group(0)) or {}).get("emotion") or "").strip()
         return e if e in EMOTION_WHITELIST else None
     except Exception as _je:
-        log.info("[情绪判断] 失败（回落 %s）: %r", EMOTION_FALLBACK, _je)
+        log.info("[情绪判断] 失败（回落 %s）: %r", emotion_fallback_anchor(cfg), _je)
         return None
 
 
@@ -2349,8 +2363,8 @@ def handle_batch(req: dict, cfg, provider, persona_system: str, memory=None, per
             else:
                 # T3+T4：剥台词 → 送合成（4a 只试合成并落日志，不替换 payload）
                 _join = "\n".join(str(t) for t in _out_texts_now)
-                # 情绪基调（2026-10-18 改版）：放行之后独立判一次；失败回落 EMOTION_FALLBACK，⛔ 绝不因此丢语音
-                _emo = judge_emotion(cfg, aux_provider, raw_cur, _join) or EMOTION_FALLBACK
+                # 情绪基调（2026-10-18 改版）：放行之后独立判一次；关闭/失败回落配置的 fallback_anchor，⛔ 绝不因此丢语音
+                _emo = judge_emotion(cfg, aux_provider, raw_cur, _join) or emotion_fallback_anchor(cfg)
                 log.info(f"[语音闸门] 本轮语音闸门=放行({_reason}) P={_p:.3f} world={getattr(voice_gate_decide, '_world', '?')} w={getattr(voice_gate_decide, '_w', '?')} emotion={_emo}")
                 _tts_text = prepare_tts_text(_join, mode)
                 if _tts_text:

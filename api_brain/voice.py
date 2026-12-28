@@ -90,6 +90,13 @@ def voice_gate(*, enabled: bool, scene_text: str, want_voice: bool = False,
 def voice_gate_cfg(cfg) -> dict:
     """语音闸门配置（brain_config.voice）。缺省 enabled=False（fail-safe：没配就等于关）。"""
     v = (cfg or {}).get("voice") or {}
+    ej = v.get("emotion_judge") if isinstance(v.get("emotion_judge"), dict) else {}
+    try:
+        ej_timeout = float(ej.get("timeout_seconds", 5))
+    except (TypeError, ValueError):
+        ej_timeout = 5.0
+    if ej_timeout <= 0:
+        ej_timeout = 5.0
     return {
         "enabled": bool(v.get("enabled", False)),
         "base": float(v.get("base", 0.25)),
@@ -102,6 +109,12 @@ def voice_gate_cfg(cfg) -> dict:
             "online": float(v.get("world_weight_online", 1.0)),
             "sim_face": float(v.get("world_weight_sim_face", 1.0)),
             "sim_phone": float(v.get("world_weight_sim_phone", 1.0)),
+        },
+        # 放行后独立判语气锚点的配置（brain.judge_emotion / emotion_fallback_anchor 读这里）
+        "emotion_judge": {
+            "enabled": bool(ej.get("enabled", True)),
+            "timeout_seconds": ej_timeout,
+            "fallback_anchor": str(ej.get("fallback_anchor") or "平淡").strip() or "平淡",
         },
     }
 

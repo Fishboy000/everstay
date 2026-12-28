@@ -333,6 +333,9 @@ def load_whitelist():
     return wl
 
 
+# 全新克隆没有 NapCat/（整个目录被 .gitignore）：在 import 阶段就要先建目录，
+# 否则下面的 logging.FileHandler 会直接 FileNotFoundError（别把 mkdir 挪到 main 里）。
+RUNTIME_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE = RUNTIME_DIR / "bridge.log"
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s",
     handlers=[logging.FileHandler(LOG_FILE, encoding="utf-8"), logging.StreamHandler(sys.stdout)])
