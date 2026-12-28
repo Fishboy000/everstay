@@ -1328,6 +1328,60 @@ function toggleSettings(){ setpanel.classList.contains('on') ? closeSettings() :
 
   document.getElementById('sclose2').addEventListener('click', closeSettings);
   document.getElementById('blog').addEventListener('click', () => { Bridge.open_log(); });
+  /* ---------- 软件更新（设置 → 通用「检查更新 / 立即更新」） ---------- */
+  const upver = document.getElementById('upver'), upcheck = document.getElementById('upcheck'),
+        upapply = document.getElementById('upapply'), upstatus = document.getElementById('upstatus');
+  async function doUpdateCheck(){
+    if(!upcheck || upcheck.disabled) return;
+    if(typeof Bridge.update_check !== 'function'){ if(upstatus) upstatus.textContent = '当前端不支持软件更新'; return; }
+    upcheck.disabled = true;
+    if(upapply) upapply.style.display = 'none';
+    if(upstatus) upstatus.textContent = '正在检查更新…';
+    try{
+      const r = await Bridge.update_check();
+      if(!r || r.ok === false){
+        if(upstatus) upstatus.textContent = '检查失败：' + ((r && r.error) || '未知错误');
+        return;
+      }
+      if(upver && r.current_version) upver.textContent = '当前版本 v' + r.current_version;
+      if(r.has_update){
+        if(upstatus) upstatus.textContent = '发现新版本 v' + r.latest_version + (r.notes ? '：' + r.notes : '');
+        if(upapply){ upapply.style.display = ''; upapply.disabled = false; }
+      }else{
+        if(upstatus) upstatus.textContent = '已是最新版本（v' + (r.latest_version || r.current_version || '') + '）';
+      }
+    }catch(e){
+      if(upstatus) upstatus.textContent = '检查失败：' + ((e && e.message) || e);
+    }finally{ upcheck.disabled = false; }
+  }
+  async function doUpdateApply(){
+    if(!upapply || upapply.disabled) return;
+    upapply.disabled = true;
+    if(upcheck) upcheck.disabled = true;
+    if(upstatus) upstatus.textContent = '正在下载并更新…（请稍候）';
+    try{
+      const r = await Bridge.update_apply();
+      if(!r || r.ok === false){
+        if(upstatus) upstatus.textContent = '更新失败：' + ((r && r.error) || '未知错误');
+        upapply.disabled = false;
+        return;
+      }
+      if(!r.count){
+        if(upstatus) upstatus.textContent = r.message || '已是最新版本，无需更新';
+        upapply.style.display = 'none';
+        return;
+      }
+      if(upstatus) upstatus.textContent = '已更新 ' + r.count + ' 个文件' + (r.backup_dir ? '（旧文件已备份到「更新备份」）' : '') + '，重启聊天窗和大脑后生效';
+      if(upver && r.applied_version) upver.textContent = '当前版本 v' + r.applied_version;
+      upapply.style.display = 'none';
+      if(typeof toast === 'function') toast('更新完成，重启后生效');
+    }catch(e){
+      if(upstatus) upstatus.textContent = '更新失败：' + ((e && e.message) || e);
+      upapply.disabled = false;
+    }finally{ if(upcheck) upcheck.disabled = false; }
+  }
+  if(upcheck) upcheck.addEventListener('click', doUpdateCheck);
+  if(upapply) upapply.addEventListener('click', doUpdateApply);
   document.getElementById('clearrecents').addEventListener('click', () => {
     Bridge.clear_recent_faces().then(renderRecents).catch(_bridgeFail);
   });
@@ -1964,6 +2018,7 @@ function applyCaps(caps){
   if(!caps.qqPanel) hide('hcqq');
   if(!caps.soundPicker) hide('sndpick');
   if(!caps.mobileSwitch) hide('hcphone');
+  if(caps.update === false){ ['upsec','upver','upcheck','upapply','upstatus'].forEach(hide); }
   if(!caps.resize) document.body.classList.add('no-resize');
 }
 
@@ -2008,6 +2063,7 @@ async function init(){
       }
       syncSoundPick();
       if(typeof initData.autostart === 'boolean') document.getElementById('nastart').checked = initData.autostart;
+      if(initData.app_version){ const _uv = document.getElementById('upver'); if(_uv) _uv.textContent = '当前版本 v' + initData.app_version; }
       if(initData.nick_me) NICK_ME = initData.nick_me;
       if(initData.nick_ai) NICK_AI = initData.nick_ai;
       PROFILE = initData.profile || '';

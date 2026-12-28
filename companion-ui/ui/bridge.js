@@ -15,6 +15,7 @@ window.Bridge = (() => {
       facesLocal: true, statusPill: true, memPanel: true, paramPanel: true, soundPicker: true,
       mobileSwitch: true, warp: true, qqPanel: true,
       imageSend: true,          // 2026-12-26 看图：桌面窗口「线上线」可发图（穿越线隐藏入口）
+      update: true,             // 2026-12-28 软件内更新：设置→通用「检查更新 / 立即更新」（仅桌面端）
     };
     window.addEventListener('pywebviewready', () => {
       _api = (window.pywebview && window.pywebview.api) || null;
@@ -66,6 +67,8 @@ window.Bridge = (() => {
       retry_timeout:       () => _call('retry_timeout'),
       start_brain:         () => _call('start_brain'),
       open_log:            () => _call('open_log'),
+      update_check:        () => _call('update_check'),
+      update_apply:        () => _call('update_apply'),
       get_win_rect:        () => _call('get_win_rect'),
       get_win_size:        () => _call('get_win_size'),
       move_to:             (x, y) => _call('move_to', x, y),
@@ -121,6 +124,7 @@ window.Bridge = (() => {
     facesLocal: true, statusPill: true, memPanel: false, paramPanel: false, soundPicker: false,
     mobileSwitch: false, warp: true,      // 穿越（2026-09-19 手机端同步）：入口开放 + 后端 /api/ui_mode
     imageSend: false,                    // 手机端（局域网浏览器）暂时没有发图接口
+    update: false,                       // 软件更新只走桌面端（手机端不显示更新区）
   };
 
   let lastSeq = 0;   // 增量轮询游标（jsonl seq）

@@ -3019,7 +3019,12 @@ class Api:
         return True
 
     def get_init(self):
+        try:
+            _app_ver = self._self_update_mod().current_version()
+        except Exception:
+            _app_ver = ""
         return {
+            "app_version": _app_ver,
             "draft": str(self._app._win_state.get("draft") or ""),
             "theme": self._app.theme_pref,
             "zoom": self._app.font_zoom,
@@ -3403,6 +3408,29 @@ class Api:
             return True
         except Exception:
             return False
+
+    # ---- 软件更新（设置 → 通用「检查更新 / 立即更新」）----
+    # 逻辑在 api_brain/xlib/self_update.py：从 GitHub 拉最新代码，只覆盖程序文件，
+    # 用户数据（配置/角色/记忆/聊天记录/凭据/运行态）在保护名单里，永不覆盖。
+    def _self_update_mod(self):
+        import importlib.util
+        f = Path(__file__).resolve().parent.parent / "api_brain" / "xlib" / "self_update.py"
+        spec = importlib.util.spec_from_file_location("everstay_self_update", str(f))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def update_check(self):
+        try:
+            return self._self_update_mod().check_update()
+        except Exception as e:
+            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
+
+    def update_apply(self):
+        try:
+            return self._self_update_mod().apply_update()
+        except Exception as e:
+            return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 
     # ---- 记忆面板（记忆面板嵌入方案 阶段1：只读；写操作阶段2 一律走 viz 接口）----
     def _mem_viz_base(self):

@@ -134,7 +134,8 @@
 │   ├─ memory_network.py      记忆网络检索
 │   ├─ impression_card.py     印象卡
 │   ├─ timeliness.py          时效层 + 生活锚点回写
-│   ├─ memory_viz_server.py   开发者管理台服务（:18977）
+│   ├─ memory_viz_server.py   开发者管理台服务（:28777 起，开源版独立端口段）
+│   ├─ xlib/self_update.py    软件内更新（检查 VERSION / 覆盖程序文件，不动用户数据）
 │   ├─ api_brain_gui.pyw      旧版 tkinter 管理面板（legacy；日常配置请用开发者管理台）
 │   └─ static/mem_viz.html    管理台前端
 ├─ companion-ui/               UI 层 + 运行时\n│   ├─ 人格/                   当前角色：设定.md / 生活锚点.md / 生活素材.md + 头像（不入库）\n│   ├─ 记忆/                   记忆网络与记忆文件（与人格并列，不入库）
@@ -191,6 +192,13 @@
 聊天窗 / 手机端
 ```
 
+## 软件内更新
+
+设置 → 通用 页底部有「更新」：点「检查更新」按根目录 `VERSION` 文件比对 GitHub 仓库上的最新版本，有新版就出现「立即更新」——下载最新代码并**只覆盖程序文件**；用户数据（`brain_config.json`、`world.json`、`personas/`、`人格/`、`记忆/`、`他/`、`聊天记录/`、`providers/` 里的自己的 key、角色头像、`.env` 等）都在保护名单里，一律不覆盖。被替换的旧文件会先备份到 `更新备份/<时间戳>/`，更新后重启聊天窗和大脑生效。
+
+- 更新源默认 `Fishboy000/everstay`，可用 `brain_config.json` 的 `"update": {"repo": "owner/repo", "mirror": "镜像前缀"}`，或环境变量 `EVERSTAY_UPDATE_REPO` / `EVERSTAY_UPDATE_MIRROR` 覆盖（访问 GitHub 不畅时填镜像前缀，形如 `https://ghproxy.net/`）。
+- 自己发新版：把根目录 `VERSION` 改大（如 `0.1.1`）并 push 到 main，用户端就能检查到。
+
 ## 配置与凭据
 
 - 总配置：`brain_config.json`（由 `brain_config.example.json` 复制而来）。
@@ -205,7 +213,7 @@
 .venv\Scripts\python.exe tests\run_all.py
 ```
 
-目前覆盖 9 套：一问一答面试引导（③④⑥）、定点改写对照、预览手改/解析、跳过对话直接手写、辅助模型配置、方言包按地区自适应、产物落盘、Provider 预设等。
+目前共 17 套：一问一答面试引导（③④⑥）、定点改写对照、预览手改/解析、跳过对话直接手写、辅助模型配置、方言包按地区自适应、产物落盘、Provider 预设、软件内更新（保护名单 / 覆盖前备份 / 路径穿越防护）等。
 
 ## License
 

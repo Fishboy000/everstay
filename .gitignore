@@ -80,12 +80,14 @@ logs/
 *.temp
 .brain_status.json
 
-# ---- 备份 ----
+# ---- 备份 / 自更新 ----
 *.bak
 *.bak-*
 bak_*/
 备份/
 旧备份/
+更新备份/
+.update_state.json
 
 # ---- 消息桥 / 本地客户端（体积大且含账号痕迹）----
 NapCat/
