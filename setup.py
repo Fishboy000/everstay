@@ -829,7 +829,11 @@ def build_life_md(persona_name, answers):
 
 
 def build_anchor_md(persona_name, answers):
-    """生活锚点.md：按稳定版结构（习惯 / 周围地点 / 物品 / 家里）生成固定项，供时效层回写锚点槽。"""
+    """生活锚点.md：按稳定版结构（习惯 / 周围地点 / 物品 / 家里）生成固定项。
+
+    只放短而固定的东西：不放整段日常/家庭原文，不把邻居同事等社交人物塞进「家里」，
+    自定义锚点槽没有初始值时不写「待补充」。
+    """
     a = answers or {}
     lines = [
         "# 生活锚点",
@@ -843,15 +847,35 @@ def build_anchor_md(persona_name, answers):
     def _split_items(raw):
         return [x.strip(" -。.") for x in re.split(r"[、,，;；\n]+", str(raw or "")) if x.strip(" -。.")]
 
-    # 习惯：保留可回写的「- 作息：值」行；persona_daily 的其余行作为常驻习惯
-    habit_lines = ["- 作息：按自己的节奏过日子"]
-    daily_lines = [ln.strip().lstrip("- ").strip() for ln in str(a.get("persona_daily") or "").splitlines() if ln.strip()]
-    for dl in daily_lines[:4]:
-        if dl and dl not in ("有自己的小日子：上班或上学、吃饭、发呆、见朋友，慢慢来。",):
-            habit_lines.append("- " + dl.rstrip("。"))
+    def _concise(text, max_parts=2, maxlen=44):
+        t = str(text or "").strip().lstrip("-*• ").strip().rstrip("。")
+        if not t:
+            return ""
+        parts = [c.strip() for c in re.split(r"[，,；;]", t) if c.strip()]
+        out = "，".join(parts[:max_parts]) if parts else t
+        if len(out) > maxlen:
+            out = out[:maxlen].rstrip("，,；;") + "…"
+        return out
+
+    # 习惯：把实际日常拆成短条目；第一条放进可回写的「- 作息：」槽，不再保留模板句
+    daily_parts = []
+    for ln in str(a.get("persona_daily") or "").splitlines():
+        t = ln.strip().lstrip("-*• ").strip()
+        if not t or _persona_section_is_placeholder("日常", t) or t.startswith("有自己的小日子"):
+            continue
+        for c in re.split(r"[；;。]", t):
+            c = re.sub(r"^作息[:：]\s*", "", c.strip(" -，,；;。"))
+            if c and c not in daily_parts:
+                daily_parts.append(c)
+    if daily_parts:
+        habit_lines = ["- 作息：" + daily_parts[0].rstrip("。")]
+        for c in daily_parts[1:6]:
+            habit_lines.append("- " + c.rstrip("。"))
+    else:
+        habit_lines = ["- 作息：按自己的节奏过日子"]
     lines += ["## 习惯", *habit_lines, ""]
 
-    # 周围地点 / 物品 / 家里：从生活素材字段拆成稳定版那种短条目
+    # 周围地点 / 物品
     lines += ["## 周围地点"]
     for it in (_split_items(a.get("life_radius")) or ["住处附近、常走的那条路、常去的小店"]):
         lines.append("- " + it)
@@ -862,15 +886,51 @@ def build_anchor_md(persona_name, answers):
         lines.append("- " + it)
     lines.append("")
 
-    lines += ["## 家里"]
-    for it in (_split_items(a.get("life_people")) or ["家人", "一两个常来往的朋友或同事"]):
-        lines.append("- " + it)
+    # 家里：住处 + 家人（短条）+ 宠物/同住；不把邻居、同事等社交人物塞进来
+    people_raw = _split_items(a.get("life_people"))
+    home_entries = []
+    city = str(a.get("persona_city") or "").strip()
+    if city:
+        home_entries.append("住房：" + _concise(city, 2, 42))
+
+    family_lines = []
     for ln in str(a.get("persona_family") or "").splitlines():
-        t = ln.strip().lstrip("- ").strip()
-        if t and t not in ("家里的事不多提，问起来会简单说两句。",):
-            lines.append("- " + t.rstrip("。"))
-    lines.append("")
-    # 自定义锚点槽（词表里配了其它固定项时）：放在最后，等时效层回写值
+        t = ln.strip().lstrip("-*• ").strip()
+        if not t or _persona_section_is_placeholder("家庭", t):
+            continue
+        for c in re.split(r"[。]", t):
+            cc = _concise(c, 2, 42)
+            if cc and cc not in family_lines:
+                family_lines.append(cc)
+
+    pet_or_room = []
+    for it in people_raw:
+        if any(k in it for k in ("猫", "狗", "兔", "鸟", "鱼", "宠物", "室友", "同住")):
+            if it not in pet_or_room:
+                pet_or_room.append(it)
+
+    if family_lines:
+        for fl in family_lines:
+            if fl not in home_entries:
+                home_entries.append(fl)
+    else:
+        # 没有家庭描述时，从 life_people 里只挑家人/宠物/同住，跳过邻居同事等
+        _non_family = ("邻居", "同事", "朋友", "同学", "老师", "店长", "老板", "摊主", "顾客", "客户", "病人")
+        for it in people_raw:
+            if any(k in it for k in _non_family):
+                continue
+            if any(k in it for k in ("妈", "爸", "哥", "姐", "弟", "妹", "爷", "奶", "外公", "外婆", "家人", "家属",
+                                     "猫", "狗", "兔", "鸟", "鱼", "宠物", "室友", "同住")):
+                if it not in home_entries:
+                    home_entries.append(it)
+    for it in pet_or_room:
+        if it not in home_entries:
+            home_entries.append(it)
+    if not home_entries:
+        home_entries = ["家人"]
+    lines += ["## 家里", *("- " + x for x in home_entries[:8]), ""]
+
+    # 自定义锚点槽：只写有明确初始值的槽；没有值就不落盘，不写「待补充」
     full = a.get("lexicon_full") if isinstance(a.get("lexicon_full"), dict) else {}
     raw_seeds = full.get("timeliness_seed") if isinstance(full.get("timeliness_seed"), list) else []
     extra = []
@@ -881,12 +941,16 @@ def build_anchor_md(persona_name, answers):
         lb = str(sd.get("anchor_line") or "").strip()
         if not lb or lb in ("作息",) or key == "k_schedule":
             continue
-        if lb not in extra:
-            extra.append(lb)
+        val = str(sd.get("value") or "").strip()
+        if not val or val in ("待补充", "（待补充）", "暂无"):
+            continue
+        pair = (lb, _concise(val, 3, 50))
+        if pair not in extra:
+            extra.append(pair)
     if extra:
         lines += ["## 其他固定项"]
-        for lb in extra:
-            lines.append(f"- {lb}：待补充")
+        for lb, val in extra:
+            lines.append(f"- {lb}：{val}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
@@ -2834,6 +2898,9 @@ def _lex_seeds_from_slots(slots):
             _h_ttl = "中"
         _h_line = str(_habit.get("anchor_line") or "作息").strip()[:8] or "作息"
         _sched = _mk("habit.schedule", "作息", _h_aliases, _h_ttl, _h_line, used)
+        _h_val = str(_habit.get("value") or "").strip()[:60]
+        if _h_val:
+            _sched["value"] = _h_val
     else:
         _sched = _mk("habit.schedule", "作息", ["出门", "回家", "午休"], "中", "作息", used)
     seeds.append(_sched)
@@ -2851,6 +2918,9 @@ def _lex_seeds_from_slots(slots):
             ttl = "中"
         anchor_line = str(s.get("anchor_line") or canonical).strip()[:8] or canonical
         seed = _mk(key, canonical, aliases, ttl, anchor_line, used)
+        val = str(s.get("value") or "").strip()[:60]
+        if val:
+            seed["value"] = val
         seeds.append(seed)
         keys[key] = seed["id"]
     return seeds, keys
@@ -2873,7 +2943,8 @@ def _lex_slots_from_seeds(seeds, keys):
             continue
         slots.append({"key": key, "canonical": s.get("canonical") or "",
                       "aliases": s.get("aliases") or [], "ttl": s.get("default_ttl_hint") or "中",
-                      "anchor_line": s.get("anchor_line") or s.get("canonical") or ""})
+                      "anchor_line": s.get("anchor_line") or s.get("canonical") or "",
+                      "value": s.get("value") or ""})
     return _lex_seeds_from_slots(slots)
 
 
@@ -2895,7 +2966,9 @@ def _lex_slot_preview_lines(full):
         canonical = str(s.get("canonical") or label).strip()
         aliases = " / ".join(str(x) for x in (s.get("aliases") or []) if str(x).strip())
         ttl = str(s.get("default_ttl_hint") or "中").strip() or "中"
-        lines.append("· %s｜%s｜%s｜%s｜%s｜%s" % (label, key, canonical, aliases, ttl, label))
+        lines.append("· %s｜%s｜%s｜%s｜%s｜%s｜%s" % (
+            label, key, canonical, aliases, ttl, label,
+            str(s.get("value") or "").replace("｜", " ").replace("\n", " ")[:60]))
     return lines
 
 
@@ -2984,7 +3057,7 @@ _LEX_FULL_SYS = _GUIDE_GUARD + """
 - life_face_words：键 = 10 个日常面（不含突发），每面 8~20 个关键词（2~4 字，给生活事件分类兜底用）。
 - hook_stop3：15~40 个「主动消息不该拿来当开头钩子」的高频词（角色名、身边人称呼、地名、在一起/周末/那天 这类）。
 - ttl_long_hints：4~8 个提示「这条记忆是长期的」的词（如 关系/阶段/家庭/妈/纪念）。
-- anchor_slots：1~3 条状态锚点，必须含一条作息（{"kind":"habit","key":"habit.schedule","canonical":"作息","aliases":["出门","回家","午休"],"anchor_line":"作息","ttl":"中"}）；锚词里若有一个会挪位置的固定物件、或养的宠物，再加 object（key 形如 object.<小写英文名>_pos）或 pet（key 形如 pet.<小写英文名>_count），aliases 给 2~4 个说法、ttl 用「长」或「中」；没有就只给作息。
+- anchor_slots：1~3 条状态锚点，必须含一条作息（{"kind":"habit","key":"habit.schedule","canonical":"作息","aliases":["出门","回家","午休"],"anchor_line":"作息","ttl":"中"}）；锚词里若有一个会挪位置的固定物件、或养的宠物，再加 object（key 形如 object.<小写英文名>_pos）或 pet（key 形如 pet.<小写英文名>_count），aliases 给 2~4 个说法、ttl 用「长」或「中」；非作息槽必须带 "value" 字段 = 生活锚点文件里「- 名称：值」冒号后的初始具体短语（从角色设定/锚词合理补，如「放在书桌边架子上」「阳台上朝南那几盆」），不要写「待补充」/「暂无」；没有具体可写的就不加这个槽。作息槽 value 可留空（生活锚点里由日常设定自动填）。
 【输出】只输出一个 JSON 对象，不要 markdown 代码块，不要解释：
 {"generic_tags_extra":[],"aliases":{},"sf_act_table":[["活动名","词|词|词"]],"life_tree":{"吃":[]},"life_face_words":{"吃":[]},"hook_stop3":[],"ttl_long_hints":[],"anchor_slots":[{"kind":"habit","key":"habit.schedule","canonical":"作息","aliases":[],"anchor_line":"作息","ttl":"中"}]}
 """
@@ -3664,6 +3737,17 @@ def _persona_preview_fix_header(text, fallback_name=""):
         if ln.strip().startswith("- 名字："):
             lines[i] = canon_name_line
             break
+    # 基础信息的逐行资料统一以「。」收尾（AI 有时写「- 性别：女」漏句号）
+    _in_base = False
+    for i, ln in enumerate(lines):
+        _s = ln.strip()
+        if _s.startswith("## "):
+            _in_base = (_s == "## 基础信息")
+            continue
+        if _in_base and _s.startswith("- "):
+            _cur = ln.rstrip()
+            if _cur and not _cur.endswith(("。", "！", "？", ".", "!", "?")):
+                lines[i] = _cur + "。"
     if lines and lines[0].startswith("# "):
         lines[0] = "# " + nm + "·设定"
         # 旧预览里的「这是某人的人格设定」引言不入库（稳定版 设定.md 没有这行）
@@ -3705,7 +3789,7 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
         fb_m = _persona_fallback("", name, uname)
         d_m = _normalize_persona_draft(fb_m, fb_m)
         pv_m = _persona_preview_fix_header(preview_persona(d_m, uname), (name or "").strip())
-        return {**base_empty, "draft": d_m, "preview": pv_m, "changed": [], "done": False, "say": ""}
+        return {**base_empty, "draft": d_m, "preview": pv_m, "changed": [], "done": True, "say": ""}
 
     if mode == "open":
         hi = f"你好，{str(user_name or '').strip()}！" if str(user_name or "").strip() else "你好！"
@@ -3833,9 +3917,14 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
     if diff_stats["add"] == 0 and diff_stats["del"] == 0:
         diff_ops = []
     assistant_content = json.dumps({"say": say, "filled": changed, "done": done}, ensure_ascii=False)
+    _filled_final, _pending_final = _persona_interview_progress(new_preview)
+    _filled_names = [n for n in _PERSONA_SECTIONS if n in _filled_final]
+    _pending_names = [sec for _part, _missing in _pending_final for sec in _missing]
     return {"ok": True, "say": say, "options": options, "done": done,
             "draft": draft, "preview": new_preview,
             "diff": diff_ops, "diff_stats": diff_stats, "changed": changed,
+            "filled_sections": _filled_names, "pending_sections": _pending_names,
+            "complete": not _pending_final,
             "assistant_content": assistant_content,
             "fallback": bool(notes), "note": " ".join(notes)}
 
@@ -4764,7 +4853,8 @@ def parse_lexicon_preview(text):
             if len(parts) >= 6:
                 slots.append({"key": parts[1], "canonical": parts[2],
                               "aliases": [x.strip() for x in re.split(r"\s*/\s*", parts[3]) if x.strip()],
-                              "ttl": parts[4], "anchor_line": parts[5] or parts[0]})
+                              "ttl": parts[4], "anchor_line": parts[5] or parts[0],
+                              "value": (parts[6].strip() if len(parts) >= 7 else "")})
             continue
         if mode == "other":
             mm = re.split(r"[：:]", raw, maxsplit=1)

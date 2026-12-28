@@ -16,7 +16,7 @@ def main():
 
         # ---- 1. 人格 manual：不调模型，直接出完整 16 节模板 ----
         rp = s.guide_persona(mode="manual", user_name="阿宁", provider="no_such_provider", api_key="")
-        assert rp["ok"] and rp["draft"] and rp["preview"]
+        assert rp["ok"] and rp["draft"] and rp["preview"] and rp["done"] is True
         assert not rp["fallback"]
         for sec in s._PERSONA_SECTIONS:
             assert "## " + sec in rp["preview"], sec

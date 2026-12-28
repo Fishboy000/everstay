@@ -805,7 +805,7 @@ var NAV = [
   { id: 'done',     num: '✓',  label: '完成' }
 ];
 
-function newBoard(){ return { draft: null, ver: 0, busy: false, hist: [], msgs: [], pending: false, skipped: false, written: false, writing: false, text: '', edited: false, writtenFiles: [], diff: null, diffStats: null, changed: [], view: 'edit', opened: false, done: false }; }
+function newBoard(){ return { draft: null, ver: 0, busy: false, hist: [], msgs: [], pending: false, skipped: false, written: false, writing: false, text: '', edited: false, writtenFiles: [], diff: null, diffStats: null, changed: [], filledSections: [], pendingSections: [], view: 'edit', opened: false, done: false }; }
 var state = {
   screen: 'welcome',
   provider: 'deepseek',
@@ -1092,6 +1092,10 @@ function checkScreen(screen){
   }
   if (screen === 'persona'){
     if (!state.persona.draft) return '先跟引导助手聊一句（直接回答右边的问题，或点默认选项），让它写出一版角色设定，再决定下一步。';
+    if (!state.persona.done){
+      var pend = state.persona.pendingSections || [];
+      return '人物设定还没写完' + (pend.length ? '（待写：' + pend.join('、') + '）' : '') + '：继续回答右边的问题，分块全部写完后才能进入下一步。';
+    }
     if (!state.persona.written) return '这一版还没写入：确认左边预览后，点预览底部的「确定，写入设定」。';
     return '';
   }
@@ -1353,6 +1357,18 @@ function updatePaneFoot(board){
     status.className = 'pv-status'; status.textContent = '正在把这一版写进设定…';
     return;
   }
+  /* 人物设定分四块写：没全部写完前不允许写入/进入下一步，避免只写第一块就跳到时间线 */
+  if (board === 'persona' && !st.done){
+    btn.dataset.mode = 'write'; btn.disabled = true; btn.textContent = '确定，写入设定';
+    status.className = 'pv-status edit';
+    if (!st.draft || !(st.text || '').trim()){
+      status.textContent = '在右边回答引导助手（或点默认选项），左边会边聊边写；也可以直接开始写。';
+    } else {
+      var pend = st.pendingSections || [];
+      status.textContent = '人物设定还没写完' + (pend.length ? '（待写：' + pend.join('、') + '）' : '') + '：继续回答右边的问题，分块全部写完后才能写入并进入下一步。';
+    }
+    return;
+  }
   if (st.written && !st.edited){
     btn.disabled = false;
     btn.textContent = '下一步 →'; btn.dataset.mode = 'next';
@@ -1445,6 +1461,12 @@ function onPaneWriteClick(board){
   var btn = el(BOARDS[board].writeBtn);
   if (!btn || btn.disabled) return;
   if (btn.dataset.mode === 'next'){
+    if (board === 'persona' && !state.persona.done){
+      var pend = state.persona.pendingSections || [];
+      showErr(BOARDS[board].err, '人物设定还没写完' + (pend.length ? '（待写：' + pend.join('、') + '）' : '') + '：继续回答右边的问题，全部写完后才能进入下一步。');
+      updatePaneFoot(board);
+      return;
+    }
     var idx = SCREENS.indexOf(board);
     if (idx >= 0) jumpTo(SCREENS[idx + 1]);
     return;
@@ -1456,6 +1478,11 @@ function onPaneWriteClick(board){
 function writeBoardNow(board){
   var st = state[board], cfg = BOARDS[board];
   if (!api || st.writing || st.busy || !st.draft) return;
+  if (board === 'persona' && !st.done){
+    var pend = st.pendingSections || [];
+    showErr(cfg.err, '人物设定还没写完' + (pend.length ? '（待写：' + pend.join('、') + '）' : '') + '：继续回答右边的问题，全部写完后才能写入。');
+    return;
+  }
   if (!boardEditText(board).trim()){
     showErr(cfg.err, '左边预览是空的，写不出来；先在右边回答引导助手的问题，或自己写上内容。');
     return;
@@ -1536,6 +1563,8 @@ function applyGuideResult(board, r, isOpen){
     st.changed = r.changed || [];
     if (st.diff) st.view = 'diff'; else if (st.view === 'diff') st.view = 'edit';
     st.done = !!r.done;
+    st.filledSections = r.filled_sections || [];
+    st.pendingSections = r.pending_sections || [];
     if (board === 'lexicon') st.skipped = false;
   }
   st.msgs.push({ role: 'guide', say: r.say || '', ver: isOpen ? 0 : st.ver, note: r.note || '',
@@ -1629,7 +1658,8 @@ function startManual(board){
     }
     st.draft = r.draft || {};
     st.text = r.preview || '';
-    st.ver = 0; st.done = false; st.skipped = false;
+    st.ver = 0; st.done = !!r.done; st.skipped = false;
+    st.filledSections = []; st.pendingSections = [];
     st.edited = false; st.written = false; st.writtenFiles = [];
     st.diff = null; st.diffStats = null; st.changed = []; st.view = 'edit';
     st.hist = [];

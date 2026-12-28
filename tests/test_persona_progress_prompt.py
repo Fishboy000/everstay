@@ -138,18 +138,29 @@ def main():
                                  history=[], user_name="阿宁", user_pronoun="他", user_gender="男",
                                  world_mode="two", provider="mock", api_key="")
             assert r1["ok"] and not r1["fallback"]
+            assert r1["done"] is False and r1["complete"] is False, r1
+            assert "基础信息" in r1["filled_sections"] and "性格" in r1["pending_sections"]
             assert "只写名字本身" in sent[0] and "具体的毛病或软肋" in sent[0]
             assert "家乡/成长经历" not in sent[0] and "母语/底色" not in sent[0]
             r2 = s.guide_persona(mode="answer", answer="她在海边小城修表", previous=r1["draft"],
                                  edited_preview=r1["preview"], history=[], user_name="阿宁", user_pronoun="他",
                                  user_gender="男", world_mode="two", provider="mock", api_key="")
             assert r2["ok"] and not r2["fallback"]
+            assert r2["done"] is False and r2["complete"] is False, r2
+            assert "性格" in r2["filled_sections"] and "日常" in r2["pending_sections"]
             assert "只写名字本身" not in sent[1], "基础信息已写，下一轮不该再重复注入它的格式"
             assert "具体的毛病或软肋" in sent[1] and "写 3-4 条" in sent[1]
             assert "家乡/成长经历" not in sent[1]
         finally:
             s._http_chat = orig
         print("[8] guide_persona 集成：第一轮只注入第一块，第二轮只补剩余小节格式 OK")
+
+        # ---- 8. 前端闸门：人物设定未写完时不允许写入/下一步，不能直接跳到时间线 ----
+        html = (SRC / "setup.html").read_text(encoding="utf-8")
+        assert "人物设定还没写完" in html
+        assert "state.persona.done" in html
+        assert "board === 'persona' && !st.done" in html
+        print("[9] 前端人物设定未完成闸门（写入/下一步）存在 OK")
 
         print("ALL_PERSONA_PROGRESS_PROMPT_TESTS_PASSED")
     finally:
