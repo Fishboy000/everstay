@@ -43,6 +43,7 @@ import brain
 from _shared_serialize import (
     NICK_ME, NICK_AI, PANEL_FACES, build_history_items,
     HistMutex, gen_seq,
+    persona_gender_code, default_avatar_rel,   # 默认头像按角色性别选女版/男版剪影
 )
 
 # ============================================================
@@ -64,15 +65,15 @@ def _resolve_user_id(_cfg):
 
 USER_ID = _resolve_user_id(cfg)
 def _ava_rel_path():
-    """ui/avatar/<角色名>_avatar.png 存在则返回相对路径；否则空串。（开源解耦 W4）"""
+    """ui/avatar/<角色名>_avatar.png 存在则返回相对路径；
+    否则按角色性别给默认头像（女版/男版剪影），再否则空串。（开源解耦 W4）"""
     try:
-        import json as _json
-        _root = Path(__file__).resolve().parent.parent
-        _cfg = _json.loads((_root / "api_brain" / "brain_config.json").read_text(encoding="utf-8"))
-        _pj = _root / "api_brain" / "personas" / ("%s.json" % _cfg.get("persona", "_example"))
-        _name = str(_json.loads(_pj.read_text(encoding="utf-8")).get("name") or "小满")
-        _p = Path(__file__).resolve().parent / "ui" / "avatar" / ("%s_avatar.png" % _name)
-        return "avatar/%s_avatar.png" % _name if _p.exists() else ""
+        _av = Path(__file__).resolve().parent / "ui" / "avatar"
+        _name = str((persona or {}).get("name") or "小满")
+        _p = _av / ("%s_avatar.png" % _name)
+        if _p.exists():
+            return "avatar/%s_avatar.png" % _name
+        return default_avatar_rel(persona_gender_code(persona), _av)
     except Exception:
         return ""
 

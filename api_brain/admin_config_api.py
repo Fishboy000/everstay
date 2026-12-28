@@ -8,6 +8,7 @@
 """
 import json
 import os
+import re
 import shutil
 import time
 from datetime import datetime
@@ -197,25 +198,90 @@ def _lexicon_view():
     return {"exists": exists, "anchors": anchors, "dialect": dialect}
 
 
-def _providers_view(cfg):
+AUX_PROVIDER_NAME = "aux"
+
+
+def _provider_docs():
+    """所有可选的模型提供方预设（不含辅助模型自身的 aux.json）。"""
+    if not PROVIDERS_DIR.exists():
+        return
+    for p in sorted(PROVIDERS_DIR.glob("*.json")):
+        if p.name.startswith("_") or p.stem == AUX_PROVIDER_NAME:
+            continue
+        yield p, _load_json(p, {})
+
+
+def _providers_view(cfg=None):
     out = []
-    if PROVIDERS_DIR.exists():
-        for p in sorted(PROVIDERS_DIR.glob("*.json")):
-            if p.name.startswith("_"):
-                continue
-            j = _load_json(p, {})
-            out.append({
-                "name": p.stem,
-                "label": str(j.get("label") or p.stem),
-                "base_url": str(j.get("base_url") or ""),
-                "model": str(j.get("model") or ""),
-                "temperature": j.get("temperature", 0.9),
-                "max_tokens": j.get("max_tokens", 600),
-                "api_key_env": str(j.get("api_key_env") or ""),
-                "api_key_set": bool(str(j.get("api_key") or "").strip()),
-                "has_file": p.exists(),
-            })
+    for p, j in _provider_docs():
+        out.append({
+            "name": p.stem,
+            "label": str(j.get("label") or p.stem),
+            "base_url": str(j.get("base_url") or ""),
+            "model": str(j.get("model") or ""),
+            "temperature": j.get("temperature", 0.9),
+            "max_tokens": j.get("max_tokens", 600),
+            "api_key_env": str(j.get("api_key_env") or ""),
+            "api_key_set": bool(str(j.get("api_key") or "").strip()),
+            "has_file": p.exists(),
+        })
     return out
+
+
+def _infer_aux_preset(doc, aux_name=""):
+    """从 aux.json 里推断它基于哪个提供方预设（兼容初始化引导写的老文件）。"""
+    doc = doc if isinstance(doc, dict) else {}
+    preset = str(doc.get("preset") or "").strip().lower()
+    if preset and preset != AUX_PROVIDER_NAME and (PROVIDERS_DIR / f"{preset}.json").exists():
+        return preset
+    m = re.search(r"来自\s*([A-Za-z0-9_\-]+)", str(doc.get("label") or ""))
+    if m:
+        cand = m.group(1).lower()
+        if cand != AUX_PROVIDER_NAME and (PROVIDERS_DIR / f"{cand}.json").exists():
+            return cand
+    if aux_name and aux_name != AUX_PROVIDER_NAME and (PROVIDERS_DIR / f"{aux_name}.json").exists():
+        return aux_name
+    base = str(doc.get("base_url") or "").strip().rstrip("/")
+    if base:
+        for p, j in _provider_docs():
+            if str(j.get("base_url") or "").strip().rstrip("/") == base:
+                return p.stem
+    return "custom"
+
+
+def _aux_view(cfg):
+    cfg = cfg if isinstance(cfg, dict) else {}
+    main_name = str(cfg.get("provider") or "deepseek").strip() or "deepseek"
+    aux_name = str(cfg.get("aux_provider") or "").strip()
+    if aux_name == main_name:
+        aux_name = ""
+    path = None
+    if aux_name == AUX_PROVIDER_NAME:
+        cand = PROVIDERS_DIR / f"{AUX_PROVIDER_NAME}.json"
+        path = cand if cand.exists() else None
+    elif aux_name:
+        cand = PROVIDERS_DIR / f"{aux_name}.json"
+        path = cand if cand.exists() else None
+    if not aux_name or not path:
+        return {
+            "mode": "follow", "provider": aux_name, "preset": "", "label": "",
+            "base_url": "", "model": "", "temperature": None, "max_tokens": None,
+            "api_key_env": "", "api_key_set": False, "has_file": False,
+        }
+    doc = _load_json(path, {})
+    return {
+        "mode": "custom",
+        "provider": aux_name,
+        "preset": _infer_aux_preset(doc, aux_name),
+        "label": str(doc.get("label") or aux_name),
+        "base_url": str(doc.get("base_url") or ""),
+        "model": str(doc.get("model") or ""),
+        "temperature": doc.get("temperature"),
+        "max_tokens": doc.get("max_tokens"),
+        "api_key_env": str(doc.get("api_key_env") or ""),
+        "api_key_set": bool(str(doc.get("api_key") or "").strip()),
+        "has_file": True,
+    }
 
 
 def _files_view(cfg):
@@ -260,6 +326,7 @@ def get_config():
         },
         "provider": str(cfg.get("provider") or "deepseek"),
         "aux_provider": str(cfg.get("aux_provider") or ""),
+        "aux": _aux_view(cfg),
         "providers": _providers_view(cfg),
         "user": {
             "name": str(user.get("name") or ""),
@@ -343,7 +410,7 @@ def handle_post(path, body):
     if path == "/api/admin/save/provider":
         name = str(body.get("name") or "").strip()
         p = PROVIDERS_DIR / f"{name}.json"
-        if not name or not p.exists() or name.startswith("_"):
+        if not name or not p.exists() or name.startswith("_") or name == AUX_PROVIDER_NAME:
             return {"ok": False, "error": "未知的模型服务：" + name}
         j = _load_json(p, {})
         base = str(body.get("base_url") or "").strip().rstrip("/")
@@ -373,16 +440,72 @@ def handle_post(path, body):
         cfg = _load_cfg()
         if body.get("set_active"):
             cfg["provider"] = name
-        if "aux_provider" in body:
-            aux = str(body.get("aux_provider") or "").strip()
-            if aux in ("", "none", "跟随主服务"):
-                cfg.pop("aux_provider", None)
-            elif (PROVIDERS_DIR / f"{aux}.json").exists():
-                cfg["aux_provider"] = aux
-            else:
-                return {"ok": False, "error": "未知的辅助服务：" + aux}
         _save_json(CFG_FILE, cfg)
-        return {"ok": True, "message": "模型服务配置已保存" + ("（主服务已切换）" if body.get("set_active") else "")}
+        return {"ok": True, "message": "主模型配置已保存" + ("（已设为主服务）" if body.get("set_active") else "")}
+
+    if path == "/api/admin/save/aux":
+        cfg = _load_cfg()
+        mode = str(body.get("mode") or "follow").strip().lower()
+        if mode in ("follow", "跟随主服务", "none"):
+            cfg.pop("aux_provider", None)
+            _save_json(CFG_FILE, cfg)
+            return {"ok": True, "message": "辅助模型已设为跟随主服务"}
+        if mode not in ("custom", "独立配置"):
+            return {"ok": False, "error": "未知的辅助模型模式：" + mode}
+        preset = str(body.get("preset") or "").strip().lower()
+        if not preset or preset == AUX_PROVIDER_NAME or not re.fullmatch(r"[a-z0-9_\-]+", preset):
+            return {"ok": False, "error": "请选择辅助模型的提供方"}
+        base_path = PROVIDERS_DIR / f"{preset}.json"
+        if not base_path.exists():
+            return {"ok": False, "error": "未知的提供方：" + preset}
+        preset_doc = _load_json(base_path, {})
+        aux_path = PROVIDERS_DIR / f"{AUX_PROVIDER_NAME}.json"
+        existing = _load_json(aux_path, {}) if aux_path.exists() else {}
+        existing_preset = _infer_aux_preset(existing, AUX_PROVIDER_NAME) if existing else ""
+        use_existing = bool(existing) and existing_preset == preset
+        data = dict(existing if use_existing else preset_doc)
+        base_url = str(body.get("base_url") if "base_url" in body else "").strip().rstrip("/")
+        model = str(body.get("model") if "model" in body else "").strip()
+        api_key = str(body.get("api_key") or "").strip()
+        if base_url and not (base_url.startswith("http://") or base_url.startswith("https://")):
+            return {"ok": False, "error": "Base URL 要以 http:// 或 https:// 开头"}
+        if preset == "custom":
+            if not base_url:
+                return {"ok": False, "error": "自定义辅助接口需要填 Base URL"}
+            if not model:
+                return {"ok": False, "error": "自定义辅助接口需要填模型名"}
+            data["base_url"] = base_url
+            data["api_key_env"] = ""
+            is_local = ("localhost" in base_url) or ("127.0.0.1" in base_url) or ("::1" in base_url)
+            if not api_key and use_existing:
+                api_key = str(existing.get("api_key") or "").strip()
+            if not api_key and not is_local:
+                return {"ok": False, "error": "自定义辅助接口还需要填 API Key"}
+            if api_key:
+                data["api_key"] = api_key
+        else:
+            if base_url:
+                data["base_url"] = base_url
+            if not data.get("base_url"):
+                data["base_url"] = str(preset_doc.get("base_url") or "")
+            if not model:
+                model = str(data.get("model") or "")
+            if api_key:
+                data["api_key"] = api_key
+        eff_base = str(data.get("base_url") or "")
+        is_local = ("localhost" in eff_base) or ("127.0.0.1" in eff_base) or ("::1" in eff_base)
+        if not model and not is_local:
+            return {"ok": False, "error": f"请填辅助模型的模型名（提供方 {preset} 的默认模型为空）"}
+        data["name"] = AUX_PROVIDER_NAME
+        data["label"] = f"辅助模型（后台记忆 · 来自 {preset}）"
+        data["type"] = data.get("type") or "openai_compatible"
+        data["preset"] = preset
+        data["model"] = model
+        data["notes"] = "开发者管理平台保存的独立辅助模型配置（后台记忆/写侧用）；可随时回来改。"
+        _save_json(aux_path, data)
+        cfg["aux_provider"] = AUX_PROVIDER_NAME
+        _save_json(CFG_FILE, cfg)
+        return {"ok": True, "message": f"辅助模型已保存：{preset} · {model}"}
 
     if path == "/api/admin/save/user":
         cfg = _load_cfg()

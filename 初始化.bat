@@ -2,7 +2,7 @@
 setlocal
 set "ROOT=%~dp0"
 for %%I in ("%~dp0.") do set "ROOT=%%~fI\"
-title AI 伴侣开源版 - 初始化
+title Everstay - 初始化
 
 set "PY=%ROOT%.venv\Scripts\python.exe"
 set "PYW=%ROOT%.venv\Scripts\pythonw.exe"

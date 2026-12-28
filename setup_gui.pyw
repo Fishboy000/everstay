@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""AI 伴侣开源版 · 初始化引导窗口（pywebview GUI，分板块引导）。
+"""Everstay · 初始化引导窗口（pywebview GUI，分板块引导）。
 
 替代 setup.py 的命令行交互，让用户在弹出的软件窗口里按 7 个板块完成初始化：
   ① 模型服务（Provider + API Key）  ② 你的信息  ③ 世界观  ④ 角色设定
@@ -295,7 +295,7 @@ def main():
     api = SetupApi()
     try:
         window = webview.create_window(
-            "初始化 · AI 伴侣开源版",
+            "初始化 · Everstay",
             url=SETUP_HTML.as_uri(),
             js_api=api,
             width=960,

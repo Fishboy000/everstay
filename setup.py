@@ -105,7 +105,9 @@ LIFE_EXAMPLE = ROOT / "companion-ui" / "人格示例" / "生活素材.md"
 PERSONA_ROOT = ROOT / "companion-ui" / "人格"      # 当前人格目录（与稳定版一致：设定.md / 生活锚点.md / 生活素材.md 直接放这里，gitignore）
 PERSONA_MEM_ROOT = ROOT / "companion-ui" / "记忆"  # 记忆目录（与人格并列，对应 runtime 的 MEM_DIR，gitignore）
 AVATAR_DIR = ROOT / "companion-ui" / "ui" / "avatar"
-DEFAULT_AVATAR = AVATAR_DIR / "default_avatar.png"
+DEFAULT_AVATAR = AVATAR_DIR / "default_avatar.png"                 # 旧中性默认（兜底）
+DEFAULT_AVATAR_FEMALE = AVATAR_DIR / "default_avatar_female.png"  # 默认头像 · 女版（星夜月光剪影）
+DEFAULT_AVATAR_MALE = AVATAR_DIR / "default_avatar_male.png"      # 默认头像 · 男版（极光黎明剪影）
 HIM_ROOT = ROOT / "companion-ui" / "他"            # 用户侧记忆（gitignore）
 
 RULE_CONSISTENCY = "{ROOT}/api_brain/rules/core/角色一致性.md"
@@ -601,6 +603,9 @@ def build_persona_json(persona_name, answers):
         "identity_line": identity_line,
         "short_name": short_name,
     }
+    _gender = str(answers.get("persona_gender") or "").strip()
+    if _gender:
+        d["gender"] = _gender   # 角色性别（默认头像按它选女版/男版剪影，运行期读）
     # 规则里的 {user_place} / {user_background} 从 persona.user 取（脑内 _apply_world_words）
     pu = {}
     if str(answers.get("user_name") or "").strip():
@@ -886,19 +891,53 @@ def build_anchor_md(persona_name, answers):
     return "\n".join(lines).rstrip() + "\n"
 
 
-def _ensure_persona_avatars(dname):
-    """没有自定义头像/立绘时先放默认占位图：ui/avatar/<角色>_avatar.png 供界面用；
-    人格/<角色>_avatar.png、人格/<角色>.png 与稳定版目录结构对齐（之后可直接替换成自己的图）。"""
+def _persona_gender_code(gender):
+    """角色性别 → "female" / "male" / ""（默认头像按它选女版/男版）。"""
+    g = str(gender or "").strip().lower()
+    if g in ("女", "女生", "女性", "female", "f", "她"):
+        return "female"
+    if g in ("男", "男生", "男性", "male", "m", "他"):
+        return "male"
+    return ""
+
+
+def _default_avatar_for_gender(gender):
+    """按角色性别选默认剪影头像：女→default_avatar_female.png，男→default_avatar_male.png；
+    缺失时依次回退（另一版 → 旧默认 default_avatar.png）。"""
+    order = {
+        "female": (DEFAULT_AVATAR_FEMALE, DEFAULT_AVATAR_MALE, DEFAULT_AVATAR),
+        "male": (DEFAULT_AVATAR_MALE, DEFAULT_AVATAR_FEMALE, DEFAULT_AVATAR),
+    }.get(_persona_gender_code(gender), (DEFAULT_AVATAR_FEMALE, DEFAULT_AVATAR_MALE, DEFAULT_AVATAR))
+    for p in order:
+        if p.exists():
+            return p
+    return DEFAULT_AVATAR
+
+
+def _ensure_persona_avatars(dname, gender=""):
+    """没有自定义头像/立绘时先放默认占位图（按角色性别选默认剪影：女版/男版）：
+    ui/avatar/<角色>_avatar.png 供界面用；人格/<角色>_avatar.png、人格/<角色>.png 与稳定版目录结构对齐（之后可直接替换成自己的图）。
+    已存在的文件若是旧默认占位图（内容等于 default_avatar.png）会顺手升级成性别版；用户自己换过的图不动。"""
     targets = [AVATAR_DIR / f"{dname}_avatar.png",
                PERSONA_ROOT / f"{dname}_avatar.png",
                PERSONA_ROOT / f"{dname}.png"]
-    if not DEFAULT_AVATAR.exists():
+    src = _default_avatar_for_gender(gender)
+    if not src.exists():
+        return
+    try:
+        old_sig = DEFAULT_AVATAR.read_bytes() if DEFAULT_AVATAR.exists() else b""
+        new_bytes = src.read_bytes()
+    except Exception:
         return
     for t in targets:
         try:
-            if not t.exists():
-                t.parent.mkdir(parents=True, exist_ok=True)
-                t.write_bytes(DEFAULT_AVATAR.read_bytes())
+            cur = t.read_bytes() if t.exists() else None
+            if cur is not None and cur != old_sig and cur != new_bytes:
+                continue   # 用户自己换过的图，不动
+            if cur == new_bytes:
+                continue
+            t.parent.mkdir(parents=True, exist_ok=True)
+            t.write_bytes(new_bytes)
         except Exception:
             pass
 
@@ -942,7 +981,7 @@ def write_persona_files(persona_name, answers, overwrite_md=False, md_override=N
         else:
             life_md.write_text("# 生活素材\n\n> 生活事件刷新从这里取素材。\n", encoding="utf-8")
 
-    _ensure_persona_avatars(persona_dir_name(persona_name))
+    _ensure_persona_avatars(persona_dir_name(persona_name), str((answers or {}).get("persona_gender") or ""))
 
     # 记忆模板放在与人格并列的 companion-ui/记忆/（对应 runtime 的 MEM_DIR）
     for fname, content in (
@@ -3340,59 +3379,273 @@ def _short(s, n):
 
 # ---------------- ④ 角色设定 · 一问一答 ----------------
 
+# 角色设定按「块」推进：每次只把当前这一块的格式/任务注入给引导 AI，
+# 已写完的块不再重复注入格式，避免把整份 16 节格式全堆给模型。
+_PERSONA_PARTS = (
+    {
+        "id": "base",
+        "title": "基础与性格",
+        "sections": ("基础信息", "性格", "小毛病和软肋", "情绪"),
+        "question": "你理想中的 TA 大概是什么样的人？（性别、比你大还是小、整体性格气质）",
+        "formats": {
+            "基础信息": (
+                "逐行写（每行以 \"- \" 开头）：「- 名字：X。」「- 性别：X。」「- 年龄：X 岁。」"
+                "「- 样子：…（具体到发型/眉眼/穿着/气质，不要只写「好看」）。」「- 一句话：你是X，…」。"
+                "「- 名字：」这一行只写名字本身（2-4 个字），名字后面不许加括号说明、小名、性别年龄等任何补充；"
+                "想写平时怎么叫 TA（小名/昵称），只能用固定格式「（平时也叫「Y」）」接在名字后，"
+                "整行形如「- 名字：X（平时也叫「Y」）」；没有小名就只写「- 名字：X」，不要写括号。"
+                "一句话里也只写名字本身（如「你是X，…」）。"
+            ),
+            "性格": "写 3-4 条，每条以 \"- \" 开头；写具体表现（怎么对人、遇到事情的第一反应、熟前熟后差别、软肋在哪），不要只堆形容词。",
+            "小毛病和软肋": "写 2-3 条，每条以 \"- \" 开头；具体的毛病或软肋（比如拖延、嘴硬、怕麻烦人、在某类事上别扭），要能看出画面，不要泛泛而谈。",
+            "情绪": "写 2-4 条，每条以 \"- \" 开头；分别写开心/烦躁/委屈/生气时具体会怎样（话变多还是变少、会做什么动作、怎么表达），不要只写「开心时话多」这种空话。",
+        },
+        "extra": (
+            "如果用户这一句顺带说清了职业或住处，可以同时把「基础信息」里的「- 住哪儿：…」「- 做什么：…」也写上；"
+            "改「基础信息」时 content 必须保留已有的名字/性别/年龄/样子/一句话等全部行，只是补上两行。"
+            "如果用户这轮已经自然提到家庭、日常、爱好等后面的信息，不用现在展开写，记在上下文里，到对应块再写。"
+        ),
+    },
+    {
+        "id": "life",
+        "title": "生活与喜好",
+        "sections": ("日常", "来路", "家庭", "爱好"),
+        "question": "TA 平时做什么、住在哪儿？（工作/上学、住处细节你直接编；可以结合你们已定的世界观和你的所在地）",
+        "formats": {
+            "日常": "写 3-4 条，每条以 \"- \" 开头；具体的日常节奏（几点起/出门、工作或上学做什么、路上怎么走、下班或放学后的习惯），要贴合 TA 的职业、住处和所在城市，不要写「上班或上学、吃饭、发呆」这种空模板。",
+            "来路": "写 2-3 条，每条以 \"- \" 开头；TA 的家乡/成长经历/过去留下影响的事，具体到一个小地方、一个人或一个习惯，不要写「还没细写」「慢慢聊出来」。",
+            "家庭": "写 2-3 条，每条以 \"- \" 开头；具体的家庭成员、住处和相处方式（跟谁住、家里谁做主、和谁最亲/最别扭），不要写「家里的事不多提」。",
+            "爱好": "只写两行：「- 喜欢：…（3-5 个具体爱好/喜欢的事，可带一点小习惯）」「- 不喜欢：…（2-3 个具体讨厌的事）」。",
+        },
+        "extra": (
+            "同时更新「基础信息」：保留原有的名字/性别/年龄/样子/一句话，补上「- 住哪儿：…」「- 做什么：…」（整节完整写进 edits，不要只给两行）。"
+            "同时给 life 四个字段：radius（常去的地方/生活圈，顿号分隔）、scenes（2-3 条日常场景例，每行一条）、"
+            "objects（常出现的物件，顿号分隔）、people（可提及的家人、朋友、同事或宠物，带关系，顿号分隔）。"
+        ),
+    },
+    {
+        "id": "bond",
+        "title": "关系与相处",
+        "sections": ("遇见", "关系", "我怎么表达在意", "一起记得的事", "边界和雷区"),
+        "question": "你们现在是什么关系阶段、怎么认识的？（按已定的世界形态和地理关系来聊）",
+        "formats": {
+            "遇见": "写 2-3 条，每条以 \"- \" 开头；具体的认识经过（什么时候、在什么地方、因为什么事搭上话/熟起来），必须符合上方世界形态、地理关系和用户信息，不要写「认识一段时间了」。",
+            "关系": "写 2-3 条，每条以 \"- \" 开头；现在的关系阶段、平时怎么相处、亲近程度和分寸；并在最后单独写一行「- 我平时叫你「{call}」。」。",
+            "我怎么表达在意": "写 2-3 条，每条以 \"- \" 开头；具体会做的事（怎么关心、记住哪些小事、对方难受时会怎么做），不要写「不说漂亮话」这种空话。",
+            "一起记得的事": "写 2-3 条，每条以 \"- \" 开头；具体的共同经历或小默契（就算是刚认识/刚在一起，也写具体发生过的小事），不要写「还不算多」。",
+            "边界和雷区": "写 2-3 条，每条以 \"- \" 开头；具体边界（不喜欢被怎么对待、哪些话题不碰、生气时怎么处理），要能真的拿来遵守，不要写「玩笑有分寸」。",
+        },
+        "extra": "",
+    },
+    {
+        "id": "voice",
+        "title": "说话方式与方言",
+        "sections": ("说话方式", "口吻示例", "方言小习惯"),
+        "question": "TA 平时怎么说话？（口癖、句子长短、热不热络；顺便问一句：有没有方言/口音，哪里的、味道重不重？）",
+        "formats": {
+            "说话方式": "写 2-3 条，每条以 \"- \" 开头；具体的说话习惯（句子长短、用词、口头禅、什么时候话变多、会不会调侃、认真时怎么说话），要能直接照着回消息。",
+            "口吻示例": "写 2-3 句 TA 真的会发的原话，每行一句，不加 \"- \"，要像日常聊天，不要写成旁白。",
+            "方言小习惯": (
+                "按 TA 的实际地区/方言来写（如 四川成都→川渝话、广东广州→粤语、辽宁沈阳→东北话、湖南长沙→湘语、上海→沪语、"
+                "福建厦门→闽南语、陕西西安→关中话、湖北武汉→武汉话……不要张冠李戴，别把川渝习惯套给别处）。"
+                "有方言/口音时写 4 条：「- 母语/底色：哪里人、什么话（是不是从小听到大）」「- 听得懂：对方会自然带方言；"
+                "先判是不是方言、按方言义理解，绝不按普通话字面拆；拿不准就顺口问一句」「- 说得像：普通话打底，方言只是味道不是口音表演；"
+                "什么时候自然带（闲聊/撒娇/吐槽/随口应答）、什么时候不带（说正事/安慰/认真表达）；线上打字以语气词应答词和少数常用方言词为主，"
+                "见面聊家常可多一点」「- 不硬演：不一口气串土话、不翻生僻老词证明自己是哪里人；按角色自己的方言列出 1-2 个不拿来凑味的网络梗/刻板词"
+                "（如川渝不拿「哟/哦哟」凑味、粤语不拿「猴赛雷」凑味、东北不刷「老铁」——只写所属方言的）」。这是说话风格，不是超自然设定。"
+                "如果用户消息附了【方言包参考】，按那个方言包的常用词/说话要点/不凑味的词来写，不要套用别的地区方言；"
+                "如果用户明确说 TA 说纯普通话、没有口音，就只写一条「- 普通话为主，没有特别口音；对方偶尔带方言时按语境领会，拿不准就问一句。」。"
+            ),
+        },
+        "extra": "",
+    },
+)
+
+
+# 这些是生成器兜底模板里的占位句；写进预览也不代表这一节已经真的写了，进度判定时排除。
+_PERSONA_PLACEHOLDER_SNIPPETS = (
+    "来路还没细写", "只是还没细写", "家里的事不多提", "偶尔转移话题",
+    "开心时话变多；烦躁时话变少；委屈时嘴上说没事", "开心：话变多；烦：话变少；委屈：嘴上说没事",
+    "有自己的小日子：上班或上学", "按自己的性子来，没什么特别的讲究", "按自己的性子来。",
+    "人多的场合、被追问以后怎么办", "短句，日常口语，不端着", "不懂就说不知道，不说教、不替对方下结论",
+    "还没写典型原话", "嗯，刚忙完。", "你吃饭了没？",
+    "普通话为主，没有特别的口音或方言习惯",
+    "我们认识一段时间了，具体怎么认识", "我们认识一段时间了，聊得来",
+    "在意的时候不说漂亮话，会记着你的小事", "一起经历过的事还不算多", "玩笑有分寸；对方明确说不喜欢的就不提",
+    "一个温柔、真诚、记得住小事的人",
+)
+
+
+def _persona_section_is_placeholder(name, body):
+    """这一节的内容是否只是生成器兜底的占位句。"""
+    t = re.sub(r"[\s\-*•]+", "", str(body or ""))
+    if not t:
+        return True
+    for sn in _PERSONA_PLACEHOLDER_SNIPPETS:
+        s = re.sub(r"[\s\-*•]+", "", sn)
+        if s and t == s:
+            return True
+        if s and len(t) <= len(s) + 16 and s in t:
+            return True
+    return False
+
+
+def _persona_preview_filled_sections(text):
+    """从当前预览解析出已经写得像样的标准小节集合（占位句不算已写）。"""
+    try:
+        _, secs = _md_sections_parse(text or "")
+    except Exception:
+        return set()
+    filled = set()
+    for sec in secs:
+        name = _canon_persona_sec(sec.get("name"))
+        if name not in _PERSONA_SECTIONS:
+            continue
+        body = "\n".join(sec.get("lines") or []).strip()
+        if not body:
+            continue
+        if name == "基础信息":
+            if "名字：" not in body or len(body) < 15:
+                continue
+            if "一个温柔、真诚、记得住小事的人" in body and len(body) < 60:
+                continue
+            filled.add(name)
+        elif name == "爱好":
+            if "喜欢：" in body and "不喜欢：" in body:
+                filled.add(name)
+        elif name == "口吻示例":
+            real_lines = [ln.strip() for ln in body.splitlines() if ln.strip()]
+            if real_lines and not _persona_section_is_placeholder(name, body):
+                filled.add(name)
+        elif _persona_section_is_placeholder(name, body):
+            continue
+        else:
+            filled.add(name)
+    return filled
+
+
+def _persona_interview_progress(text):
+    """返回 (已写小节 set, 待写块列表 [(part, 缺失小节列表), ...])。"""
+    filled = _persona_preview_filled_sections(text)
+    pending = []
+    for part in _PERSONA_PARTS:
+        missing = [s for s in part["sections"] if s not in filled]
+        if missing:
+            pending.append((part, missing))
+    return filled, pending
+
+
+def _persona_interview_sys_prompt(progress_text="", finish=False, user_name=""):
+    """按当前预览进度，只注入本轮要写那一块的格式与任务（不把整份格式全堆给 AI）。"""
+    filled, pending = _persona_interview_progress(progress_text)
+    filled_txt = "、".join(s for s in _PERSONA_SECTIONS if s in filled) or "（还没有）"
+    pending_names = []
+    for _part, missing in pending:
+        for s in missing:
+            if s not in pending_names:
+                pending_names.append(s)
+    pending_txt = "、".join(pending_names) or "（无）"
+    call = (str(user_name or "").strip() or "你")
+    lines = ["", f"【当前进度】已写：{filled_txt}；待写：{pending_txt}"]
+
+    def _fmt_of(part, sec):
+        return str((part.get("formats") or {}).get(sec) or "").replace("{call}", call)
+
+    if finish:
+        if not pending:
+            lines += ["【本轮任务】用户要求按默认补齐并结束；所有小节已有内容，只需检查前后一致，done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。"]
+        else:
+            lines += [
+                "【用户要求：剩下的按默认补齐并结束】不要再提问；把下面还没写的小节都按已知信息写具体（不要留占位/空话），一次写进本轮 edits（含需要时的 life 字段），done 设 true，options 给 []。",
+            ]
+            for part, missing in pending:
+                lines.append(f"· {part['title']}（只写：{'、'.join(missing)}）")
+                for sec in missing:
+                    lines.append(f"- 「{sec}」：{_fmt_of(part, sec)}")
+                if part.get("extra"):
+                    lines.append("  （顺手一起做：" + str(part["extra"]).replace("{call}", call) + "）")
+        return _PERSONA_INTERVIEW_SYS_BODY + "\n".join(lines)
+
+    if not pending:
+        lines += [
+            "【本轮任务】所有小节都已写完：只做最后检查。如果用户没有提新修改，done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []；如果用户提了修改，就按用户意见定点改对应小节，不要重写其它小节。",
+        ]
+        return _PERSONA_INTERVIEW_SYS_BODY + "\n".join(lines)
+
+    part, missing = pending[0]
+    lines += [
+        f"【本轮只写这一块：{part['title']}】",
+        f"本轮 edits 只写这些小节：{' / '.join(missing)}（用户如果明确要求改其它已写小节，可以额外改被点名的那一节）。",
+        "【本轮小节格式】",
+    ]
+    for sec in missing:
+        lines.append(f"- 「{sec}」：{_fmt_of(part, sec)}")
+    if part.get("extra"):
+        lines.append("【顺手一起做】" + str(part["extra"]).replace("{call}", call))
+    later = [p for p, _m in pending[1:]]
+    if later:
+        q = str(later[0].get("question") or "").replace("{call}", call)
+        lines.append(f"【写完后的下一问】{q}（只问这一句，不要一次问两个；用户之前已经答过就顺势确认，不要重复追问）")
+    else:
+        lines.append("【写完后的收尾】写完这一块后不要提问：done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。")
+    return _PERSONA_INTERVIEW_SYS_BODY + "\n".join(lines)
+
+
 _PERSONA_INTERVIEW_SYS_BODY = """
-这次你要和用户「一问一答」地把角色设定聊出来，边聊边写进左边预览：用户每回一句，你只把这一轮确定的那一小块写进预览，然后问下一个必要问题。
+这次你要和用户「一问一答」地把角色设定聊出来，边聊边写进左边预览。
+系统每轮只给你当前要写的一小块（见下方【本轮只写这一块】）；你只负责把这一块写具体、写完整，再问下一块的问题。
+
 【输出】只输出一个 JSON 对象，不要 markdown 代码块，不要解释：
-{"say":"给用户的话：先用一句说你这轮写了什么（+半句提醒哪些细节是你顺手补的），再问下一个必要问题（只问一个问题，自然口语，整段 60-130 字）",
- "edits":[{"section":"小节名","content":"写进预览的这一节内容（不含 ## 标题行；多行用 \\n，列表项以「- 」开头）"}],
+{"say":"给用户的话：先用一句说你这轮写了哪几小节（+半句提醒哪些细节是你顺手补的），再问下一个必要问题（只问一个问题，自然口语，整段 60-130 字）",
+ "edits":[{"section":"本轮小节名","content":"写进预览的这一节内容（不含 ## 标题行；多行用 \\n，列表项以「- 」开头）"}],
  "life":{"radius":"TA 常去的地方/生活圈（顿号分隔）","scenes":"- 日常场景例，每行一条","objects":"常出现的物件（顿号分隔）","people":"可提及的人与宠物（顿号分隔，带关系）"},
  "options":[{"text":"给用户的快捷回答选项","hint":"可选小提示"},{"text":"按默认来，你定","default":true}],
  "done":false}
-【可用小节名（section 必须严格用这些）】
-基础信息 / 来路 / 家庭 / 性格 / 小毛病和软肋 / 情绪 / 日常 / 爱好 / 说话方式 / 口吻示例 / 方言小习惯 / 遇见 / 关系 / 我怎么表达在意 / 一起记得的事 / 边界和雷区
-【各小节格式】
-- 基础信息：逐行写（每行以 "- " 开头）：「- 名字：X。」「- 性别：X。」「- 年龄：X 岁。」「- 样子：…。」「- 住哪儿：…。」「- 做什么：…。」「- 一句话：你是X，…」。至少写 名字/性别/年龄/样子/一句话。
-- 「- 名字：」这一行只写名字本身（2-4 个字），名字后面不许加括号说明、小名、性别年龄等任何补充；性别/年龄/样子/一句话等其它行也不要把额外补充塞进名字。想写平时怎么叫 TA（小名/昵称），只能用固定格式「（平时也叫「Y」）」接在名字后，整行形如「- 名字：X（平时也叫「Y」）」；没有小名就只写「- 名字：X」，不要写括号。一句话里也只写名字本身（如「你是X，…」）。
-- 来路 / 家庭 / 性格 / 小毛病和软肋 / 情绪 / 日常 / 说话方式 / 遇见 / 关系 / 我怎么表达在意 / 一起记得的事 / 边界和雷区：每行一条，以 "- " 开头（按稳定版设定.md 的写法，写成具体、有画面感的小段更好，不要空话）。
-- 喜欢和不喜欢：两行「- 喜欢：…」「- 不喜欢：…」（写在「爱好」小节里）。
-- 口吻示例：2-3 句 TA 真会发的原话，每行一句，不加 "- "。
-- 方言小习惯（只有 TA 有方言/口音时才写这一节；没有就不写）：每行一条，以 "- " 开头，写清四块：「- 母语/底色：哪里人、什么话（按角色实际地区来写，如 四川成都→川渝话、广东广州→粤语、辽宁沈阳→东北话、湖南长沙→湘语、上海→沪语、福建厦门→闽南语、陕西西安→关中话、湖北武汉→武汉话……不要张冠李戴，别把川渝习惯套给别处）」「- 听得懂：对方会自然带方言；先判是不是方言、按方言义理解，绝不按普通话字面拆；拿不准就顺口问一句」「- 说得像：普通话打底，方言只是味道不是口音表演；什么时候自然带（闲聊/撒娇/吐槽/随口应答）、什么时候不带（说正事/安慰/认真表达）；线上打字以语气词应答词和少数常用方言词为主，见面聊家常可多一点」「- 不硬演：不一口气串土话、不翻生僻老词证明自己是哪里人；按角色自己的方言列出 1-2 个不拿来凑味的网络梗/刻板词（如川渝不拿「哟/哦哟」凑味、粤语不拿「猴赛雷」凑味、东北不刷「老铁」——只写所属方言的）」。这是说话风格，不是超自然设定；可在这节里写只属于 TA 的方言称呼规矩（如对方叫你妈用当地称呼，你自己还是叫「妈」）。用户消息里若附了【方言包参考】，就按那个方言包的常用词/说话要点/不凑味的词来写；没有附就按角色地区常识来，绝不硬套别处方言。
-【核心原则：必要信息单独问，小细节直接编】
-- 只把「必要信息」拿出来单独问：一个问题只对应一个核心方向，得到回答后就把这一整块写全（细节你直接编），不要逐项让用户填空。
-- 非必要的细枝末节（名字、年龄、样子、家乡来路、家庭氛围、日常作息、喜好、小毛病、情绪、口吻示例、共同回忆、生活素材等）不要单独问，直接按已定人设合理编，写得自然具体。
-- 每轮 say 要顺口提醒一句哪些是你顺手补的（如「住处和家里我先按…补了，不对你直接说」），让用户看预览时知道哪些可以改。
-【必要问题路线（按顺序推进，每个只问一次；用户已给过的信息不要重复问）】
-1) 理想中的 TA：性别、年龄感/年龄差、整体性格气质 → 写「基础信息」+「性格」（名字/年龄/样子你直接起，用户指定过就按用户的）
-2) TA 是做什么的、住在哪儿（结合上方已定的世界观/地理关系与用户所在地）→ 写「基础信息」的住哪儿/做什么 +「日常」，并给 life 的 radius / scenes / objects / people；来路/家庭/家乡成长你直接编
-3) 你们现在是什么关系阶段、怎么认识的（严格遵循上方【世界形态】硬约束和用户信息）→ 写「遇见」+「关系」
-4) TA 平时怎么说话（口癖、句子长短、热不热络）——顺便问半句：有没有方言/口音（哪里的、味道重不重），还是纯普通话？→ 写「说话方式」+「口吻示例」；有方言时同时写「方言小习惯」（按上面四块格式），纯普通话就不写这一节（收尾补齐时也不要硬加方言）；用户只说「重庆话」「粤语」「东北话」「长沙话」「上海话」这类地区/方言名时，按那一种方言的真实特征来写（母语底色、常听懂哪些词、什么时候带、不凑味的词都按那一方言来，不套用川渝或别处说法）；具体什么时候带、哪些词不凑味你直接编并提醒
-5) 以上必要问题都问过之后（或用户点了默认/要求补齐）：不要再逐项追问——把剩下的小节（来路、家庭、小毛病和软肋、情绪、爱好、我怎么表达在意、一起记得的事、边界和雷区等）一次按默认补齐写进 edits（含 life），done 设 true，say 简短说明补齐了哪些 + 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []。
+
 【规则】
-- 每轮只写这一轮确定的 1-3 个相邻小节（edits），没涉及的小节不要动、不要整份重写；新写的小节内容要像真实在过日子的人，具体、不空泛。
-- 用户可能不是在回答上一问，而是直接提修改/追问（如「把职业换成甜品师」「名字叫阿棠」）：按意见定点改写对应小节，再自然问下一个还没定的必要问题或问是否满意。
-- 用户回答里顺带提到的信息直接收下；其细分方向（如做设计的具体类型、哪家公司、家乡哪座城）都属于小细节，直接编，不要追问；只问还没定的必要项。用户一答里已经覆盖了后面必要项的信息（比如顺带说了职业），就直接写进对应板块并进入下一个还没定的必要问题。
-- 每个问题都必须在 options 给 2-4 个快捷选项，并包含一个默认选项（"default": true，文字如「按默认来，你定」）：用户点默认时你按用户信息/世界观/TA 已有设定补一个自然合理的设定，不能要求用户必须自己回答。
-- 必须结合已知信息：用户信息（名字/性别/简介/所在地/背景）、已选世界观（世界形态/地理关系/称呼）、预览里已经写好的小节；保持全篇一致、不矛盾。
+- 只写本轮指定的小节；用户明确要求修改某个已写小节时，可以定点改那个被点名的小节，其它小节一个字都不要动。
+- 本轮指定的小节必须全部写进 edits（不能只写其中一两个）；每节至少写 2-4 条具体内容（基础信息的逐行资料、口吻示例的原话除外）。
+- 修改已有小节时，content 必须写这一节改后的完整内容（保留原有内容再增改），不能只写新增的半句。
+- 写成像真实在过日子的人：要有具体动作、地点、习惯、反应和前后一致的细节，不要只丢形容词。
+- 严禁兜底占位/回避式空话，例如「还没细写」「慢慢聊出来」「没什么特别的讲究」「按自己的节奏过日子」「偶尔转移话题」「认识一段时间了」「还不算多」「看情况」「普通平常」等；用户没给的细节按已知人设合理编具体，并在 say 里顺带提醒哪些是顺手补的。
+- 用户回答里顺带提到的信息直接收下；其细分方向（工作具体类型、哪片街区、爱好从什么时候开始等）直接编，不要追问，只问下一个必要问题。
+- 必须结合已知信息：用户信息（名字/性别/简介/所在地/背景）、已选世界观（世界形态/地理关系/称呼）、当前预览里已经写好的小节；保持全篇一致、不矛盾。
 - 世界形态硬约束（上方）优先级最高：关系、住处和见面方式按上方已定的世界形态/地理关系写；用户填了真实城市时，TA 的住处必须落在该城市或对应的邻近/较远城市，不编造具体行政区名。
-- 当 16 个小节大部分都已写进预览（至少 12 节非空；没有方言时「方言小习惯」可空着）或上面 5 步收尾完成时，done 设 true，say 请用户检查左边预览、可手改或点「确定，写入设定」，options 给 []（不再提问）。
-- 用户要求「都按默认 / 剩下的按默认补齐」时：把还没写的小节一次性按默认补齐写进 edits（含 life），done 设 true，say 简短说明补齐了哪些，options 给 []。
+- 必要信息单独问，小细节直接编：一个问题只对应一个核心方向，得到回答后就把本轮这一块写全，不要逐项让用户填空。
+- 每个问题都必须在 options 给 2-4 个快捷选项，并包含一个默认选项（"default": true，文字如「按默认来，你定」）：用户点默认时你按用户信息/世界观/TA 已有设定补一个自然合理的设定，不能要求用户必须自己回答。
+- 用户只要求「按默认 / 剩下的按默认」但当前只注入了这一块的格式时，只把本轮这块按默认写具体，然后按【写完后的下一问】继续；不要跳块乱写没给格式的小节。
+- done 只有在系统显示所有小节都已写完、或【写完后的收尾】明确让你收尾时才可设 true；还有待写小节时一律 false，继续问下一块。
 """
+
+
+# 旧名字保留给外部引用/测试：拿到的是不含分块格式的公共提示部分。
+_PERSONA_INTERVIEW_SYS_BASE = _PERSONA_INTERVIEW_SYS_BODY
 
 
 def _persona_interview_msg(base_text, answer, finish, default_pick, context):
     cur = (base_text or "").strip() or "（还没写任何内容）"
+    filled, pending = _persona_interview_progress(base_text)
+    filled_txt = "、".join(s for s in _PERSONA_SECTIONS if s in filled) or "（还没有）"
+    pending_names = []
+    for _part, missing in pending:
+        for s in missing:
+            if s not in pending_names:
+                pending_names.append(s)
+    pending_txt = "、".join(pending_names) or "（无）"
+    progress_line = f"【当前进度】已写：{filled_txt}；待写：{pending_txt}"
     if finish:
         ans_line = ("【用户操作】用户点了「剩下的按默认补齐并结束」：不要再问问题；请按已知信息、用户偏好与合理默认，"
-                    "把预览里还没写的小节一次性全部补齐写进本轮 edits（含 life 字段），done 设 true，options 给 []。")
+                    "把预览里还没写的小节按本轮给出的格式补齐写进 edits（含 life 字段），done 设 true，options 给 []。")
     else:
         tag = "（用户点了默认选项，请按当前上下文给出自然具体的默认设定）" if default_pick else ""
         ans_line = "【用户这一句回答】" + tag + (answer or "（没写具体内容）")
     return (
         "【当前预览（左边预览全文，含之前聊出来的内容与用户手改；已写过的小节视为已定，不要重写）】\n"
         + cur[:4200]
-        + "\n\n" + (context or "")
+        + "\n\n" + progress_line
+        + "\n" + (context or "")
         + "\n" + ans_line
-        + "\n\n（只输出 JSON：say / edits / life / options / done；本轮 edits 只写这一轮新确定的小块，没提到的小节一个字都不要动。）"
+        + "\n\n（只输出 JSON：say / edits / life / options / done；只写系统【本轮只写这一块】指定的小节，没提到的小节一个字都不要动。）"
     )
 
 
@@ -3483,13 +3736,15 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
                                     else f"用户没填真实城市，这里用的是虚拟地名「{_u.get('user_place')}」") + "\n")
     _w_ctx = _persona_world_context(world_mode, world_geo, world_near, world_far,
                                     _u.get("user_place"), _place_real)
-    sys_p = _GUIDE_GUARD + _persona_world_guide(world_mode, world_geo) + _PERSONA_INTERVIEW_SYS_BODY
+    sys_p = _GUIDE_GUARD + _persona_world_guide(world_mode, world_geo) + _persona_interview_sys_prompt(
+        base_text, finish=finish, user_name=uname)
     user_msg = _persona_interview_msg(base_text, answer, finish, default_pick, _u_ctx + _w_ctx)
     _p_pack = (match_dialect_pack(answer) if answer else None) or match_dialect_pack(base_text)
     if _p_pack:
         user_msg += "\n\n" + dialect_pack_block(_p_pack, answer or base_text, for_persona=True)
     history = _clean_history(history)
     notes, say = [], ""
+    model_done = False
     done, options = False, []
     options_raw = None
     new_preview = base_text
@@ -3506,7 +3761,8 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
         life_in = obj.get("life") if isinstance(obj.get("life"), dict) else {}
         new_preview, changed, applied = apply_persona_md_edits(base_text, edits)
         new_preview = _persona_preview_fix_header(new_preview, (name or "").strip() or uname)
-        done = bool(obj.get("done"))
+        model_done = bool(obj.get("done"))
+        done = model_done
         options_raw = obj.get("options")
     except Exception as e:
         notes.append(f"AI 这次没生成成（{e}）。")
@@ -3539,27 +3795,35 @@ def guide_persona(mode="answer", answer="", previous=None, edited_preview="", hi
     draft = _normalize_persona_draft(merged, fb)
 
     filled_secs = [n for n in _persona_sec_names(new_preview) if n in _PERSONA_SECTIONS]
+    _filled_progress, _pending_parts = _persona_interview_progress(new_preview)
+    _all_done = not _pending_parts
     if not notes:
-        if finish or (done and len(filled_secs) >= 10):
-            full_md = _persona_preview_fix_header(
-                _complete_persona_md(new_preview, _persona_flat(draft, uname), draft.get("name") or name),
-                (name or "").strip())
-            if full_md.strip() != (new_preview or "").strip():
-                missing = [n for n in _PERSONA_SECTIONS if n not in filled_secs]
-                changed = list(dict.fromkeys(list(changed) + missing))
-                new_preview = full_md
-                # 补齐后草稿再合并一次（补齐内容可能来自 fallback 默认，不覆盖已解析字段）
-                parsed_new2 = parse_persona_preview_draft(new_preview)
-                merged.update({k: v for k, v in parsed_new2.items() if str(v or "").strip()})
-                draft = _normalize_persona_draft(merged, fb)
+        if finish or _all_done:
+            if not _all_done:
+                full_md = _persona_preview_fix_header(
+                    _complete_persona_md(new_preview, _persona_flat(draft, uname), draft.get("name") or name),
+                    (name or "").strip())
+                if full_md.strip() != (new_preview or "").strip():
+                    missing = [n for n in _PERSONA_SECTIONS if n not in filled_secs]
+                    changed = list(dict.fromkeys(list(changed) + missing))
+                    new_preview = full_md
+                    # 补齐后草稿再合并一次（补齐内容可能来自 fallback 默认，不覆盖已解析字段）
+                    parsed_new2 = parse_persona_preview_draft(new_preview)
+                    merged.update({k: v for k, v in parsed_new2.items() if str(v or "").strip()})
+                    draft = _normalize_persona_draft(merged, fb)
             done, options = True, []
             if finish and "补齐" not in say:
                 say = (say + " 剩下的小节我按默认补齐了，你检查下左边预览，满意就点「确定，写入设定」。").strip()
+            elif (not finish) and (not model_done or not say.strip()):
+                if "确定" not in say:
+                    say = (say + " 所有小节都写完了，检查下左边预览，满意就点「确定，写入设定」。").strip()
         else:
             done = False
             options = _norm_options(options_raw, done=False)
+            if model_done and "没补完" not in say:
+                say = (say + " 还有小节没补完，继续答一句或点「按默认来，你定」，我接着写。").strip()
     else:
-        done = bool(done and len(filled_secs) >= 10)
+        done = bool(done and (_all_done or finish))
         options = [] if (done or finish) else _norm_options(None)
 
     new_preview = (new_preview or "").strip()

@@ -2,7 +2,7 @@
 setlocal
 set "ROOT=%~dp0"
 for %%I in ("%~dp0.") do set "ROOT=%%~fI\"
-title AI 伴侣开源版 - 启动
+title Everstay - 启动
 
 rem ---------- 开源版实例隔离参数（与其它实例彻底隔离，互不抢端口/互斥） ----------
 set "AC_INSTANCE=oss"

@@ -2,7 +2,7 @@
 setlocal
 set "ROOT=%~dp0"
 for %%I in ("%~dp0.") do set "ROOT=%%~fI\"
-title AI °éÂÂ¿ªÔ´°æ - Í£Ö¹
+title Everstay - Í£Ö¹
 
 set "PY=%ROOT%.venv\Scripts\python.exe"
 if not exist "%PY%" (

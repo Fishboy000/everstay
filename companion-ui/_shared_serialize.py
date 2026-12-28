@@ -50,6 +50,54 @@ def read_cfg_persona():
     return cfg, persona
 
 
+def gender_code(raw):
+    """性别文字 → "female" / "male" / ""（男女/女男/female/male 等写法都认）。"""
+    g = str(raw or "").strip().lower()
+    if g in ("女", "女生", "女性", "female", "f", "她"):
+        return "female"
+    if g in ("男", "男生", "男性", "male", "m", "他"):
+        return "male"
+    return ""
+
+
+def persona_gender_code(persona=None):
+    """角色性别 → "female" / "male" / ""。优先 persona 文档的 gender 字段（引导写入）；
+    旧数据没有该字段就读 人格/设定.md 的「- 性别：X」。"""
+    p = persona if isinstance(persona, dict) else {}
+    g = gender_code(p.get("gender"))
+    if g:
+        return g
+    try:
+        d = str(p.get("dir") or "").replace("{ROOT}", str(_ROOT)).strip()
+        md = (Path(d) if d else (_ROOT / "companion-ui" / "人格")) / "设定.md"
+        if md.exists():
+            for ln in md.read_text(encoding="utf-8").splitlines()[:24]:
+                s = ln.strip().lstrip("- ").strip()
+                if s.startswith("性别：") or s.startswith("性别:"):
+                    val = s.split("：", 1)[-1] if "：" in s else s.split(":", 1)[-1]
+                    g = gender_code(val.strip().rstrip("。.，,；; "))
+                    if g:
+                        return g
+    except Exception:
+        pass
+    return ""
+
+
+def default_avatar_rel(gender="", avatar_dir=None):
+    """按角色性别给默认头像相对 ui/ 的路径：女→avatar/default_avatar_female.png，
+    男→avatar/default_avatar_male.png；对应文件缺失时依次回退（另一版 → 旧默认 default_avatar.png）；
+    都没有返回 ""（前端用自带兜底）。"""
+    ad = Path(avatar_dir) if avatar_dir else (_ROOT / "companion-ui" / "ui" / "avatar")
+    order = {
+        "female": ("default_avatar_female.png", "default_avatar_male.png", "default_avatar.png"),
+        "male": ("default_avatar_male.png", "default_avatar_female.png", "default_avatar.png"),
+    }.get(gender_code(gender), ("default_avatar_female.png", "default_avatar_male.png", "default_avatar.png"))
+    for fn in order:
+        if (ad / fn).exists():
+            return "avatar/" + fn
+    return ""
+
+
 def _resolve_nicks():
     """配置 → (NICK_ME, NICK_AI)：user.name / persona.name；任一缺失回退 "我" / "AI"。"""
     cfg, persona = read_cfg_persona()

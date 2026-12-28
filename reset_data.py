@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """只重置「初始化 + 运行数据」，绝不碰任何源码 / 规则 / 示例文件。
 
 做的事：
@@ -105,7 +105,7 @@ def runtime_targets():
         CUI / "sim_web.log",
     ]
     files_to_rm += list(API.glob("brain.log*"))
-    dirs_to_clear = [CUI / "人格", CUI / "他", CUI / "聊天记录"]
+    dirs_to_clear = [CUI / "人格", CUI / "记忆", CUI / "他", CUI / "聊天记录"]
     return dirs_to_rm, files_to_rm, dirs_to_clear
 
 
@@ -118,12 +118,15 @@ def extra_files():
     if vdir.is_dir():
         out += [p for p in vdir.iterdir()
                 if p.name != "_template.json" and p.name not in {f"{k}.json" for k in KNOWN_PROVIDERS}]
+    adir = CUI / "ui" / "avatar"
+    if adir.is_dir():
+        out += [p for p in adir.iterdir() if p.is_file() and not p.name.startswith("default_avatar")]
     return out
 
 
 def snapshot_backup():
     stamp = time.strftime("%Y%m%d_%H%M%S")
-    zpath = ROOT.parent / f"AI伴侣-开源版_重置前数据备份_{stamp}.zip"
+    zpath = ROOT.parent / f"Everstay_重置前数据备份_{stamp}.zip"
     dirs_to_rm, files_to_rm, dirs_to_clear = runtime_targets()
     added = 0
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
@@ -190,7 +193,7 @@ def remove_runtime():
 
 # ---------------- 4. 恢复未初始化基准 ----------------
 def find_clean_snapshot():
-    zips = sorted(ROOT.parent.glob("AI伴侣-开源版_初始化前快照_*.zip"))
+    zips = sorted(list(ROOT.parent.glob("Everstay_初始化前快照_*.zip")) + list(ROOT.parent.glob("AI伴侣-开源版_初始化前快照_*.zip")))
     return zips[-1] if zips else None
 
 
@@ -243,20 +246,20 @@ def restore_baseline():
     except Exception:
         pass
     # 确保空目录在（和干净快照一致）
-    for d in (CUI / "人格", CUI / "他", CUI / "聊天记录"):
+    for d in (CUI / "人格", CUI / "记忆", CUI / "他", CUI / "聊天记录"):
         d.mkdir(parents=True, exist_ok=True)
 
 
 def main():
     if not (ROOT / "setup.py").exists() or not API.is_dir():
-        log("这个脚本要放在「AI伴侣-开源版」项目根目录里运行。")
+        log("这个脚本要放在 Everstay 项目根目录里运行。")
         sys.exit(1)
     log("=" * 56)
     log("重置初始化 / 运行数据（只动数据，绝不动任何代码文件）")
     log(f"项目目录：{ROOT}")
     log("=" * 56)
-    log("将删除：brain_config.json、instance_lexicon.json、真实角色 persona 与 人格/<角色>/、")
-    log("        他/、聊天记录/、api_brain/memories/、日志、NapCat 运行文件、自定义 provider；")
+    log("将删除：brain_config.json、instance_lexicon.json、真实角色 persona 与 人格/（设定.md / 生活锚点.md / 生活素材.md / 头像）、")
+    log("        记忆/、他/、聊天记录/、api_brain/memories/、日志、NapCat 运行文件、自定义 provider；")
     log("将恢复：world.json（这边/那边/门）、time_anchors.json（全空）、providers 无 Key 基准。")
     log("不动：所有 .py / .pyw / .html / 规则 / 示例文件 / .venv（你改过的源码全部保留）。")
     log("")
@@ -294,6 +297,7 @@ def main():
           and not (API / "instance_lexicon.json").exists()
           and sorted(p.name for p in (API / "personas").iterdir()) == ["_example.json"]
           and not any((CUI / "人格").iterdir())
+          and not any((CUI / "记忆").iterdir())
           and not any((CUI / "他").iterdir()))
     log("")
     log("✔ 已回到未初始化状态。" if ok else "⚠ 重置完成，但有残留项，请检查上面输出。")

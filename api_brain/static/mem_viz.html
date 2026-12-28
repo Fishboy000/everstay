@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <title>Everstay · 开发者管理平台</title>
 <style>
@@ -191,25 +191,40 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
 .group{display:none}
 .group.active{display:block}
 #memTabs{margin-left:0}
-.cfg-card{background:#232428;border:1px solid #333;border-radius:8px;padding:16px;margin-bottom:14px;max-width:1040px}
+.cfg-card{background:#232428;border:1px solid #333;border-radius:10px;padding:18px 20px;margin-bottom:14px;max-width:1040px}
 .cfg-card h3{color:#fff;font-size:14px;margin-bottom:10px}
-.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.cfg-field{display:flex;flex-direction:column;gap:5px}
+.cfg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.cfg-head h3{margin:0}
+.cfg-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;border:1px solid #3a3d44;background:#1a1b1e;color:#9ca3af;font-size:11px;line-height:1.6;white-space:nowrap}
+.cfg-badge.ok{color:#4ade80;border-color:#2f6b4a;background:#14251d}
+.cfg-badge.info{color:#93c5fd;border-color:#314a6b;background:#16202e}
+.cfg-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px}
+.cfg-grid .span2{grid-column:1/-1}
+.cfg-field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .cfg-field label{font-size:12px;color:#9ca3af}
 .cfg-field input[type=text],.cfg-field input[type=password],.cfg-field input[type=number],.cfg-field select,.cfg-field textarea{
-  background:#1a1b1e;border:1px solid #444;color:#fff;padding:8px 10px;border-radius:6px;font-family:inherit;font-size:13px;width:100%}
+  background:#1a1b1e;border:1px solid #444;color:#fff;padding:8px 10px;border-radius:6px;font-family:inherit;font-size:13px;width:100%;box-sizing:border-box}
 .cfg-field input:focus,.cfg-field select:focus,.cfg-field textarea:focus{outline:none;border-color:#4ade80}
 .cfg-field input[readonly]{opacity:.65}
 .cfg-field textarea{resize:vertical;min-height:84px;line-height:1.6}
 .cfg-check{display:inline-flex;align-items:center;gap:6px;color:#cbd5e1;font-size:13px;cursor:pointer;margin:4px 14px 4px 0}
-.cfg-note{font-size:12px;color:#9ca3af;line-height:1.65;margin:6px 0 10px}
+.cfg-note{font-size:12px;color:#9ca3af;line-height:1.65;margin:4px 0 12px}
 .cfg-actions{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
 .cfg-msg{font-size:12px;color:#9ca3af}
 .cfg-msg.ok{color:#4ade80}
 .cfg-msg.err{color:#f87171}
+.cfg-mode-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 12px}
+.cfg-mode{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border:1px solid #3a3d44;border-radius:8px;background:#1a1b1e;cursor:pointer;transition:border-color .15s,background .15s}
+.cfg-mode:hover{border-color:#555}
+.cfg-mode.on{border-color:#4ade80;background:#17231d}
+.cfg-mode input{margin:2px 0 0;accent-color:#4ade80;flex:none}
+.cfg-mode-txt{min-width:0}
+.cfg-mode-txt b{display:block;color:#e4e6eb;font-size:13px;font-weight:600}
+.cfg-mode-txt small{display:block;color:#8b95a5;font-size:11px;line-height:1.45;margin-top:2px}
+.cfg-subcard{background:#1a1b1e;border:1px solid #2c2f36;border-radius:8px;padding:12px 14px;margin-top:2px}
 .cfg-plug-row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #2a2d33}
 .cfg-plug-row:last-child{border-bottom:none}
-@media(max-width:760px){.cfg-grid{grid-template-columns:1fr}}
+@media(max-width:760px){.cfg-grid{grid-template-columns:1fr}.cfg-mode-row{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header><h1>🛠️ Everstay · 开发者管理平台</h1>
@@ -348,25 +363,55 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
 <!-- ================= 配置管理页 ================= -->
 <div class="page" id="cpage-provider">
   <div class="cfg-card">
-    <h3>🔌 模型服务</h3>
-    <div class="cfg-note">管理角色使用的模型服务（<code>api_brain/providers/*.json</code>）。API Key 只写不读：留空表示保持原 Key / 环境变量不变。保存后重启聊天窗口或 brain 生效。</div>
+    <div class="cfg-head">
+      <h3>🔌 主模型</h3>
+      <span class="cfg-badge ok" id="pv-cur">当前主服务：—</span>
+    </div>
+    <div class="cfg-note">负责和 TA 的主对话。API Key 只写不读：留空表示保持原 Key / 环境变量不变。保存后重启聊天窗口或 brain 生效。</div>
     <div class="cfg-grid">
-      <div class="cfg-field"><label>编辑哪个服务</label><select id="pv-name" onchange="fillProviderFields()"></select></div>
-      <div class="cfg-field"><label>主服务 / 后台记忆维护辅助服务</label>
-        <div class="cfg-actions" style="margin-top:0">
-          <label class="cfg-check"><input type="checkbox" id="pv-active"> 设为主服务</label>
-          <select id="pv-aux" style="max-width:200px"><option value="">辅助：跟随主服务</option></select>
-        </div>
-        <span class="muted" id="pv-cur"></span>
-      </div>
+      <div class="cfg-field"><label>服务提供方</label><select id="pv-name" onchange="fillProviderFields()"></select></div>
       <div class="cfg-field"><label>Base URL</label><input type="text" id="pv-base" placeholder="https://api.deepseek.com/v1"></div>
       <div class="cfg-field"><label>模型名（model）</label><input type="text" id="pv-model" placeholder="deepseek-chat"></div>
+      <div class="cfg-field"><label>API Key（留空 = 不改）</label><input type="password" id="pv-key" placeholder="只写不读，保存后写入该服务本地文件" autocomplete="new-password"></div>
       <div class="cfg-field"><label>temperature（0~2）</label><input type="text" id="pv-temp" placeholder="0.9"></div>
       <div class="cfg-field"><label>max_tokens</label><input type="text" id="pv-max" placeholder="600"></div>
-      <div class="cfg-field"><label>API Key（留空 = 不改）</label><input type="password" id="pv-key" placeholder="只写不读，保存后写入该服务本地文件" autocomplete="new-password"></div>
-      <div class="cfg-field"><label>环境变量名（只读）</label><input type="text" id="pv-env" readonly></div>
+      <div class="cfg-field span2"><label>环境变量名（只读）</label><input type="text" id="pv-env" readonly></div>
     </div>
-    <div class="cfg-actions"><button onclick="saveProvider()">保存模型服务</button><span class="cfg-msg" id="pv-msg"></span></div>
+    <div class="cfg-actions">
+      <button onclick="saveProvider()">保存主模型</button>
+      <label class="cfg-check" style="margin:0 0 0 4px"><input type="checkbox" id="pv-active"> 保存后设为主服务</label>
+      <span class="cfg-msg" id="pv-msg"></span>
+    </div>
+  </div>
+
+  <div class="cfg-card">
+    <div class="cfg-head">
+      <h3>🧠 辅助模型</h3>
+      <span class="cfg-badge ok" id="aux-badge">当前：跟随主服务</span>
+    </div>
+    <div class="cfg-note">负责后台记忆整理、印象卡等后台任务，不参与主对话。可以跟随主模型，也可以单独配置另一家提供方、模型和 Key。保存后重启聊天窗口或 brain 生效。</div>
+    <div class="cfg-mode-row">
+      <label class="cfg-mode" id="aux-mode-follow">
+        <input type="radio" name="aux-mode" value="follow" onchange="toggleAuxUI()">
+        <div class="cfg-mode-txt"><b>跟随主服务</b><small>后台任务直接复用主模型配置</small></div>
+      </label>
+      <label class="cfg-mode" id="aux-mode-custom">
+        <input type="radio" name="aux-mode" value="custom" onchange="toggleAuxUI()">
+        <div class="cfg-mode-txt"><b>独立配置</b><small>后台任务单独用一个模型，可用不同提供方 / Key</small></div>
+      </label>
+    </div>
+    <div id="aux-fields" class="cfg-subcard">
+      <div class="cfg-grid">
+        <div class="cfg-field"><label>提供方</label><select id="aux-preset" onchange="onAuxPresetChange()"></select></div>
+        <div class="cfg-field"><label>模型名（model）</label><input type="text" id="aux-model" placeholder="例如 qwen-max"></div>
+        <div class="cfg-field span2"><label>Base URL</label><input type="text" id="aux-base" placeholder="https://.../v1"></div>
+        <div class="cfg-field span2"><label>API Key（留空 = 不改）</label><input type="password" id="aux-key" placeholder="只写不读，保存后写入 providers/aux.json" autocomplete="new-password"></div>
+      </div>
+    </div>
+    <div class="cfg-actions">
+      <button onclick="saveAux()" id="aux-save">保存辅助模型</button>
+      <span class="cfg-msg" id="aux-msg"></span>
+    </div>
   </div>
 </div>
 
@@ -439,7 +484,7 @@ button.ghost:hover{border-color:#4ade80;color:#fff}
   </div>
   <div class="cfg-card">
     <h3>📝 人格与规则文件编辑</h3>
-    <div class="cfg-note">人格小节（<code>companion-ui/人格/&lt;角色&gt;/*.md</code>，如 人格设定.md / 设定.md / 生活素材.md）和规则（<code>api_brain/rules/*.md</code>）。保存前会自动备份到 <code>api_brain/memories/admin_backups/</code>。</div>
+    <div class="cfg-note">人格小节（<code>companion-ui/人格/*.md</code>，如 设定.md / 生活锚点.md / 生活素材.md）和规则（<code>api_brain/rules/*.md</code>）。保存前会自动备份到 <code>api_brain/memories/admin_backups/</code>。</div>
     <div class="cfg-grid">
       <div class="cfg-field"><label>文件类别</label><select id="pf-kind" onchange="fillFileNames()"><option value="persona">人格小节（当前角色目录）</option><option value="rule">规则（api_brain/rules）</option></select></div>
       <div class="cfg-field"><label>文件</label><select id="pf-name" onchange="loadAdminFile()"></select></div>
@@ -564,14 +609,12 @@ function fillAdminAll(r){
   /* ---- provider ---- */
   const sel=_el('pv-name'); if(sel){
     const cur=sel.value;
-    sel.innerHTML = r.providers.map(p=>`<option value="${esc(p.name)}">${esc(p.label)}（${esc(p.name)}）</option>`).join('');
-    const aux=_el('pv-aux');
-    aux.innerHTML = '<option value="">辅助：跟随主服务</option>' + r.providers.map(p=>`<option value="${esc(p.name)}">${esc(p.label)}（${esc(p.name)}）</option>`).join('');
-    aux.value = r.aux_provider || '';
-    if(cur && r.providers.some(p=>p.name===cur)) sel.value=cur;
-    else if(r.provider && r.providers.some(p=>p.name===r.provider)) sel.value=r.provider;
+    sel.innerHTML = (r.providers||[]).map(p=>`<option value="${esc(p.name)}">${esc(p.label)}（${esc(p.name)}）</option>`).join('');
+    if(cur && (r.providers||[]).some(p=>p.name===cur)) sel.value=cur;
+    else if(r.provider && (r.providers||[]).some(p=>p.name===r.provider)) sel.value=r.provider;
     fillProviderFields();
   }
+  fillAuxFields(r);
   /* ---- user ---- */
   const u=r.user||{};
   const setv=(id,v)=>{const e=_el(id); if(e) e.value=v||'';};
@@ -621,18 +664,98 @@ function fillProviderFields(){
   _el('pv-key').value=''; _el('pv-key').placeholder=p.api_key_set?'已设置（留空不改）':(p.api_key_env?('未填文件 Key；可用环境变量 '+p.api_key_env):'未设置');
   _el('pv-env').value=p.api_key_env||'';
   _el('pv-active').checked=(ADMIN_DATA.provider===name);
-  _el('pv-cur').textContent='当前主服务：'+(ADMIN_DATA.provider||'—')+(ADMIN_DATA.aux_provider?('；辅助：'+ADMIN_DATA.aux_provider):'');
-  setCfgMsg('pv-msg','');
+  const cur=_el('pv-cur'); if(cur) cur.textContent='当前主服务：'+(ADMIN_DATA.provider||'—');
+}
+function fillAuxFields(r){
+  if(!ADMIN_DATA) return;
+  const a=(r&&r.aux)||{};
+  const providers=r.providers||[];
+  const sel=_el('aux-preset');
+  if(sel){
+    sel.innerHTML=providers.map(p=>`<option value="${esc(p.name)}">${esc(p.label)}（${esc(p.name)}）</option>`).join('');
+    const want=(a.mode==='custom'&&a.preset)?a.preset:(r.provider||'');
+    if(want && providers.some(p=>p.name===want)) sel.value=want;
+    else if(providers.length) sel.value=providers[0].name;
+  }
+  const custom=(a.mode==='custom');
+  const radio=document.querySelector('input[name="aux-mode"][value="'+(custom?'custom':'follow')+'"]');
+  if(radio) radio.checked=true;
+  const badge=_el('aux-badge');
+  if(badge){
+    if(custom){
+      badge.textContent='当前：独立配置 · '+((a.preset||'custom')+' / '+(a.model||'—'));
+      badge.className='cfg-badge info';
+    }else{
+      badge.textContent='当前：跟随主服务';
+      badge.className='cfg-badge ok';
+    }
+  }
+  if(custom){
+    _el('aux-base').value=a.base_url||'';
+    _el('aux-model').value=a.model||'';
+  }else{
+    const preset=(sel&&sel.value)||'';
+    const p=providers.find(x=>x.name===preset)||{};
+    _el('aux-base').value=p.base_url||'';
+    _el('aux-model').value=p.model||'';
+  }
+  _el('aux-key').value='';
+  updateAuxKeyPlaceholder(custom?a:{});
+  toggleAuxUI();
+}
+function updateAuxKeyPlaceholder(a){
+  const k=_el('aux-key'); if(!k) return;
+  a=a||{};
+  const preset=(_el('aux-preset')||{}).value||'';
+  if(a.api_key_set && ((a.preset||'')===preset || a.provider==='aux')){
+    k.placeholder='已设置（留空不改）';
+  }else if(a.api_key_env){
+    k.placeholder='未填文件 Key；可用环境变量 '+a.api_key_env;
+  }else{
+    k.placeholder='只写不读，保存后写入 providers/aux.json';
+  }
+}
+function onAuxPresetChange(){
+  if(!ADMIN_DATA) return;
+  const preset=(_el('aux-preset')||{}).value||'';
+  const p=(ADMIN_DATA.providers||[]).find(x=>x.name===preset)||{};
+  _el('aux-base').value=p.base_url||'';
+  _el('aux-model').value=p.model||'';
+  _el('aux-key').value='';
+  updateAuxKeyPlaceholder({api_key_env:p.api_key_env||''});
+}
+function toggleAuxUI(){
+  const checked=document.querySelector('input[name="aux-mode"]:checked');
+  const custom=!!checked && checked.value==='custom';
+  document.querySelectorAll('.cfg-mode').forEach(l=>{
+    const r=l.querySelector('input'); l.classList.toggle('on', !!(r&&r.checked));
+  });
+  const f=_el('aux-fields'); if(f) f.style.display=custom?'':'none';
+  const btn=_el('aux-save'); if(btn) btn.textContent=custom?'保存独立辅助模型':'保存为跟随主服务';
 }
 async function saveProvider(){
   const name=_el('pv-name').value;
   if(!name){ setCfgMsg('pv-msg','请选择服务',false); return; }
+  setCfgMsg('pv-msg','保存中…');
   await adminPost('/api/admin/save/provider',{
     name, base_url:_el('pv-base').value.trim(), model:_el('pv-model').value.trim(),
     temperature:_el('pv-temp').value.trim(), max_tokens:_el('pv-max').value.trim(),
-    api_key:_el('pv-key').value.trim(), set_active:_el('pv-active').checked,
-    aux_provider:_el('pv-aux').value
+    api_key:_el('pv-key').value.trim(), set_active:_el('pv-active').checked
   },'pv-msg');
+}
+async function saveAux(){
+  const checked=document.querySelector('input[name="aux-mode"]:checked');
+  const mode=checked?checked.value:'follow';
+  setCfgMsg('aux-msg','保存中…');
+  if(mode==='follow'){
+    await adminPost('/api/admin/save/aux',{mode:'follow'},'aux-msg');
+    return;
+  }
+  await adminPost('/api/admin/save/aux',{
+    mode:'custom', preset:(_el('aux-preset')||{}).value||'',
+    base_url:_el('aux-base').value.trim(), model:_el('aux-model').value.trim(),
+    api_key:_el('aux-key').value.trim()
+  },'aux-msg');
 }
 async function saveUser(){
   await adminPost('/api/admin/save/user',{

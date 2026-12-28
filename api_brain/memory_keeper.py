@@ -53,6 +53,7 @@ from xlib.life_refresh import (
     _LIFE_BIG_DAYS,
     _LIFE_BIG_RE,
     _LIFE_BIG_TIERS,
+    _LIFE_DAILY,
     _LIFE_PER_DAY,
     _LIFE_TAG_RE,
     _LIFE_TIER_BIG_P,
@@ -2456,6 +2457,7 @@ class MemoryKeeper:
         except Exception:
             log.warning("[生活] 设定时间占位替换失败（原样使用）", exc_info=True)
         rule = rule.replace("{角色名}", self.self_name)
+        rule = rule.replace("{生活面}", " / ".join(_LIFE_DAILY))
         rule = rule.replace("{设定}", _set_txt)
         rule = rule.replace("{取材范围}", _life.get("取材范围", ""))
         rule = rule.replace("{允许人物}", _life.get("允许人物", ""))

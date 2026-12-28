@@ -34,6 +34,7 @@ from datetime import datetime, timedelta
 from _shared_serialize import (
     NICK_ME, NICK_AI, PANEL_FACES, FACE_NAMES, _WEEKDAYS,
     read_cfg_persona, persona_mem_paths,   # persona.memory_file / impression_file（造示例角色 §2.5）
+    persona_gender_code, default_avatar_rel,   # 默认头像按角色性别选女版/男版剪影
     tokenize_text, tokens_to_plain,
     sep_label as _sep_label_shared, need_sep as _need_sep_shared,
     serialize_item as _serialize_shared,
@@ -98,10 +99,15 @@ def _resolve_identity():
 USER_ID, BASE_TITLE = _resolve_identity()
 
 def _ava_rel_path():
-    """ui/avatar/<角色名>_avatar.png 存在则返回相对路径；否则空串（前端用默认头像）。（开源解耦 W4）"""
+    """ui/avatar/<角色名>_avatar.png 存在则返回相对路径；
+    否则按角色性别给默认头像（女版/男版剪影），再否则空串（前端用自带兜底）。（开源解耦 W4）"""
     try:
-        _p = Path(__file__).resolve().parent / "ui" / "avatar" / ("%s_avatar.png" % BASE_TITLE)
-        return "avatar/%s_avatar.png" % BASE_TITLE if _p.exists() else ""
+        _av = Path(__file__).resolve().parent / "ui" / "avatar"
+        _p = _av / ("%s_avatar.png" % BASE_TITLE)
+        if _p.exists():
+            return "avatar/%s_avatar.png" % BASE_TITLE
+        _cfg, _persona_doc = read_cfg_persona()
+        return default_avatar_rel(persona_gender_code(_persona_doc), _av)
     except Exception:
         return ""
 
@@ -4077,9 +4083,13 @@ def main():
             sw, sh = 1280, 800
     else:
         sw, sh = _screen_size_fallback()
-    # 窗口初始尺寸夹屏（§7.1 必守坑）：h=min(800, 屏高-90)、w=min(1180, 屏宽-40)
-    w = min(1180, max(560, sw - 40))
-    h = min(800, max(620, sh - 90))
+    # 默认就开紧凑小窗（560x680，与最小尺寸一致）：之前默认 1180 宽太宽太丑；
+    # 用户手动拖大/挪位置后会存进 .sim_window.json，下次按存下来的来。
+    w, h = 560, 680
+    if sw - 40 < w:
+        w = max(420, sw - 40)
+    if sh - 90 < h:
+        h = max(560, sh - 90)
     x = y = None
     geo = _geo_visible_and_fit(win_state.get("geo"), 560, 620)
     if geo:
