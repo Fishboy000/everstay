@@ -1157,13 +1157,26 @@ PARAM_BACKUP_KEEP = 5
 # ---------------------------------------------------------------------------
 def _bg_default_config():
     """聊天背景（background）插件默认配置：线上 / 穿越线各自独立、参数互不串。
-    返回独立 dict（调用方拿到的是新对象）；读取已存配置时按线内缺键补齐（向后兼容）。"""
-    def _line(img):
-        return {"source": "builtin", "image": img,
+    2026-12-28：开源版不内置预设底图，默认无背景（source=none / image 空），由用户自行上传。"""
+    def _line():
+        return {"source": "none", "image": "",
                 "peak": 0.82, "start": 0.18, "veil": 1.0, "vmask": True,
                 "brightness": 0.85, "autoAccent": False, "palette": None}
-    return {"online": _line("assets/online.png"),
-            "offline": _line("assets/offline.png")}
+    return {"online": _line(), "offline": _line()}
+
+
+def _bg_normalize_config(cfg):
+    """背景插件配置迁移：只保留自定义上传的图；旧版 builtin 预设引用清空为无背景。"""
+    if not isinstance(cfg, dict):
+        return cfg
+    for key in ("online", "offline"):
+        line = cfg.get(key)
+        if isinstance(line, dict):
+            img = line.get("image")
+            if line.get("source") != "custom" or not isinstance(img, str) or not img.strip():
+                line["source"] = "none"
+                line["image"] = ""
+    return cfg
 
 DEFAULT_PLUGINS = {
     # ⚠️ 加新插件时，**这张表必须同步**（2026-10-07 踩过：只改 brain_config.json、
@@ -1207,6 +1220,10 @@ def _plugins_ensure(cfg):
             items.pop(pid, None)
     for pid, it in DEFAULT_PLUGINS["items"].items():
         items.setdefault(pid, json.loads(json.dumps(it)))
+    # 旧版背景配置（builtin 预设图）迁移为无背景
+    bg = items.get("background")
+    if isinstance(bg, dict) and isinstance(bg.get("config"), dict):
+        _bg_normalize_config(bg["config"])
     default_order = list(DEFAULT_PLUGINS["order"])
     cur = pl.get("order")
     if not isinstance(cur, list):
@@ -1301,6 +1318,8 @@ def get_plugin_config(plugin_id):
         saved = (pl["items"].get(plugin_id) or {}).get("config")
         default = DEFAULT_PLUGINS["items"][plugin_id].get("config", {}) or {}
         merged = _merge_config(default, saved if isinstance(saved, dict) else {})
+        if plugin_id == "background":
+            merged = _bg_normalize_config(merged)
         return {"ok": True, "config": merged}
     except Exception as e:
         return {"ok": False, "error": str(e)}
@@ -1319,6 +1338,8 @@ def set_plugin_config(plugin_id, config):
             return {"ok": False, "error": "配置过大（>200KB）；图片请走文件上传接口"}
         cfg = json.loads(BRAIN_CONFIG.read_text(encoding="utf-8"))
         pl = _plugins_ensure(cfg)
+        if plugin_id == "background":
+            config = _bg_normalize_config(json.loads(json.dumps(config, ensure_ascii=False)))
         pl["items"].setdefault(plugin_id, {})["config"] = config
         _param_backup(BRAIN_CONFIG)
         atomic_write_text(BRAIN_CONFIG, json.dumps(cfg, ensure_ascii=False, indent=2))
@@ -3750,14 +3771,20 @@ class Api:
     def set_ui_mode(self, mode):
         """写 .ui_state.json（brain 侧 read_ui_mode 唯一来源）。mode ∈ online/sim_face/sim_phone。
         成功后同步档案分流 + 触发消息列表按新世界重载。
-        2026-09-25 守卫（交办单 §4.6 方向 B）：QQ 链路在跑（bridge_on = .bridge.lock 进程判据）时
-        拒绝切穿越线（sim_face/sim_phone）——穿越线里 QQ 上线会穿帮。
+        2026-09-25 守卫（交办单 §4.6 方向 B）：两界 QQ 链路在跑（bridge_on = .bridge.lock 进程判据）时
+        拒绝切穿越线（sim_face/sim_phone）——穿越线里 QQ 上线会穿帮；
+        一界只在切线下见面（sim_face）时拒绝，切回线上（sim_phone）放行。
         前端 #hcwarp 只是提示，这里才是真挡（手机端 /api/ui_mode 同样可改 mode）。"""
         _wmode, _allowed, _dflt = _world_policy()
         if str(mode) not in _allowed:
             return False
-        # 两界：QQ 链路在跑时拒绝切穿越线（穿越线里 QQ 上线会穿帮）；一界：QQ 本来就归「手机联系」，不拦。
-        if _wmode != "one" and str(mode) in ("sim_face", "sim_phone") and self._app.bridge_on:
+        # 两界：QQ 链路在跑时拒绝切穿越线（`online` 才和 QQ 兼容）；
+        # 一界：只有线下见面（sim_face）和 QQ 互斥；sim_phone=线上手机聊天，本来就兼容 QQ。
+        if _wmode == "one":
+            _blocked = (str(mode) == "sim_face")
+        else:
+            _blocked = (str(mode) in ("sim_face", "sim_phone"))
+        if _blocked and self._app.bridge_on:
             return False
         try:
             p = self._ui_state_path()
@@ -3784,6 +3811,22 @@ class Api:
     # ---- QQ 链路面板（2026-09-25）：状态 / 启停 / 投递目标 / 管理后台 ----
     # 2026-10-17 双入口（S6）：大号走 NapCat、小号走 QQBot 官方 API。两条互斥（共用 3002 +
     # .bridge.lock），由 runtime/start_*_chain.py 保证；面板这侧只负责「看清 state」+「别起错」。
+    def _qq_block_reason(self, mode=None, wmode=None):
+        """当前界面态是否与 QQ 链路互斥；返回阻塞原因（空串=允许启动/切换）。
+        两界：online 才允许 QQ，sim_face/sim_phone（穿越线/那边）拦截；
+        一界：线上（sim_phone，手机聊天）允许 QQ；只有线下见面（sim_face）拦截。"""
+        _wm = wmode if wmode in ("one", "two") else _world_policy()[0]
+        _m = str(mode if mode is not None else _read_ui_state_mode())
+        if _wm == "one":
+            if _m == "sim_face":
+                return ("线下见面时不能开 QQ：QQ 消息会按「线上聊天」处理，角色会以为你们不在一处，"
+                        "和面对面的场景对不上（会穿帮）。请先在界面切回「线上」再启动 QQ。")
+            return ""
+        if _m in ("sim_face", "sim_phone"):
+            return ("在穿越线/那边时不能开 QQ：QQ 消息会按线上状态处理，角色会以为你不在身边，"
+                    "和当前场景对不上（会穿帮）。请先在界面回到「这边」再启动 QQ。")
+        return ""
+
     def qq_status(self):
         """QQ 链路面板状态（判据全部复用现成，单一真相源）：
         bridge = _query_components() 的 .bridge.lock PID 判据（同窗口状态循环）；进程灯 = 一次枚举。
@@ -3806,6 +3849,8 @@ class Api:
             bot = (lane == "bot")
             # conn_on：这一盏「已连上」到底要不要亮 —— 大号看 3002 登录态，小号看桥活着
             conn_on = bool(bridge_on) and (True if bot else listening)
+            _wmode = _world_policy()[0]
+            _block_reason = self._qq_block_reason(mode, _wmode)
             return {
                 "ok": True,
                 "lane": lane,                       # 'napcat' | 'bot' | None（None = 未知，按大号显示）
@@ -3817,7 +3862,10 @@ class Api:
                 "nap_logged": listening,            # 原义保留：3002 在听（大号=已登录 / 小号=桥在听）
                 "watchdog": procs["watchdog"],
                 "mode": mode,
-                "in_sim": mode in ("sim_face", "sim_phone"),
+                "world_mode": _wmode,               # 'one' 同一个世界 / 'two' 两个世界
+                "qq_blocked": bool(_block_reason),  # 适配世界形态后的 QQ 互斥态（一界只拦线下）
+                "block_reason": _block_reason,      # 给用户看的「为什么线下/那边不让开 QQ」
+                "in_sim": bool(_block_reason),      # 旧字段兼容：现在等同于 qq_blocked，不再等于「所有 sim」
                 "target": "QQ 链" if bridge_on else "本机窗口",
                 "agg_window": _qq_agg_window(),    # 桥消息聚合等待（秒）；两条 QQ 线共用，写入口 qq_set_agg
             }
@@ -3827,7 +3875,7 @@ class Api:
     def qq_start(self, lane=None):
         """启动 QQ 链路：异步跑对应启停器（内部 35s 级等待，立刻返回"已开始"，前端轮询看结果）。
         lane: 'napcat'（大号，默认）/ 'bot'（小号官方）；非法值 → 拒绝（⛔ 不猜默认）。
-        后端守卫（§4.6 方向 A）：重读 mode，穿墙中拒绝 —— 前端禁用只是提示，这里才是真挡。
+        后端守卫（§4.6 方向 A）：重读 mode，与 QQ 互斥的态拒绝（两界=sim_face/sim_phone；一界=仅线下 sim_face）—— 前端禁用只是提示，这里才是真挡。
         双入口守卫（2026-10-17）：**任一条线的桥在跑就拒绝** —— 两条共用 3002 + .bridge.lock，
         重复起只会撞锁；要换线请先停。"""
         if lane is None:
@@ -3837,11 +3885,9 @@ class Api:
         if self._app.bridge_on:
             return {"ok": False, "error": "QQ 链路已在运行（bridge 在线），无需重复启动；换线请先停止"}
         _wmode = _world_policy()[0]
-        if _wmode != "one":
-            mode = _read_ui_state_mode()
-            if mode in ("sim_face", "sim_phone"):
-                return {"ok": False,
-                        "error": "穿墙中（%s），QQ 上线会穿帮 —— 请先回到这边再启动 QQ 链路" % mode}
+        _block_reason = self._qq_block_reason(wmode=_wmode)
+        if _block_reason:
+            return {"ok": False, "error": _block_reason}
         name = "start_napcat_chain.py" if lane == "napcat" else "start_bot_chain.py"
         chain = Path(__file__).resolve().parent / "runtime" / name
         if not chain.exists():

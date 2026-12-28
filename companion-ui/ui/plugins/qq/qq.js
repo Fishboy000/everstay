@@ -161,8 +161,12 @@ function renderQq(s){
   set('qqwatchdog', s.watchdog ? '运行中' : '未运行', !!s.watchdog);
   const m = document.getElementById('qqmode');
   if(m) m.textContent = '当前模式：' + (s.mode || 'online');
+  const _qqBlocked = (s.qq_blocked != null) ? !!s.qq_blocked : !!s.in_sim;
+  const _blockReason = s.block_reason || (s.world_mode === 'one'
+    ? '线下见面时不能开 QQ：QQ 消息会按「线上聊天」处理，角色会以为你们不在一处，和面对面的场景对不上（会穿帮）。请先在界面切回「线上」再启动 QQ。'
+    : '在穿越线/那边时不能开 QQ：QQ 消息会按线上状态处理，角色会以为你不在身边，和当前场景对不上（会穿帮）。请先在界面回到「这边」再启动 QQ。');
   const w = document.getElementById('qqwarn');
-  if(w) w.style.display = s.in_sim ? '' : 'none';
+  if(w){ w.style.display = _qqBlocked ? '' : 'none'; if(_qqBlocked) w.textContent = '⚠️ ' + _blockReason; }
 
   /* ---- 子页 2：小号 官方 API ----
      ⚠️ 语义差异（后端 qq_status 注释同款）：大号 3002 = OneBot WS，登录后才听；
@@ -180,7 +184,7 @@ function renderQq(s){
   const bm = document.getElementById('qqbmode');
   if(bm) bm.textContent = '当前模式：' + (s.mode || 'online');
   const bw = document.getElementById('qqbwarn');
-  if(bw) bw.style.display = s.in_sim ? '' : 'none';
+  if(bw){ bw.style.display = _qqBlocked ? '' : 'none'; if(_qqBlocked) bw.textContent = '⚠️ ' + _blockReason; }
 
   /* 没码时说明为什么（消除「没码=坏了」的歧义）；出码轮询进行中提示归 refreshQr 管，不抢 */
   const qr = document.getElementById('qqqr');
@@ -194,7 +198,7 @@ function renderQq(s){
   }
   const stb = document.getElementById('qqstart');
   if(stb){
-    if(s.in_sim){ stb.disabled = true; stb.title = '穿墙中，QQ 上线会穿帮，请先回到这边'; }
+    if(_qqBlocked){ stb.disabled = true; stb.title = _blockReason; }
     else { stb.disabled = qqBusy; stb.title = ''; }
   }
 }

@@ -15,19 +15,15 @@
   <div class="xbg-hint" id="xbgLightHint" hidden>浅色模式暂不支持背景效果，切回深色即可编辑。</div>
 
   <div class="xbg-body" id="xbgBody">
-    <div class="xbg-sec">底图</div>
-    <div class="xbg-seg" id="xbgSource">
-      <button type="button" class="xbg-opt" data-img="assets/online.png">书桌</button>
-      <button type="button" class="xbg-opt" data-img="assets/offline.png">山林</button>
-      <button type="button" class="xbg-opt" id="xbgOptCustom" data-custom="1" hidden>我的图</button>
-    </div>
+    <div class="xbg-sec">背景图</div>
     <div class="xbg-up">
-      <button type="button" class="sbtn" id="xbgUploadBtn">上传图片…</button>
-      <span class="xbg-upname" id="xbgUpName"></span>
+      <button type="button" class="sbtn xbg-upload" id="xbgUploadBtn">上传图片…</button>
+      <span class="xbg-upname" id="xbgUpName" hidden></span>
       <input type="file" id="xbgFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
     </div>
+    <div class="xbg-hint xbg-emptyhint" id="xbgEmptyHint">还没有背景图，上传一张自己的图片作为聊天背景（PNG / JPG / WEBP / GIF）。</div>
     <label class="xbg-check xbg-accent"><input type="checkbox" id="vAccent" disabled> 主题色也随图（更鲜明）</label>
-    <div class="xbg-hint" id="xbgAccentNote">默认只调配景、保留品牌绿；自定义配色优先于预设主题色，点「恢复默认」后还原。</div>
+    <div class="xbg-hint" id="xbgAccentNote" hidden>默认只调配景、保留品牌绿；自定义配色优先于预设主题色，点「恢复默认」后还原。</div>
     <div class="xbg-hint xbg-status" id="xbgUpStatus" hidden></div>
 
     <!-- 滑块三项逐字复刻 demo2；背景明暗为工程增量（§4.2 brightness） -->
@@ -53,7 +49,7 @@
   </div>
 
   <div class="mp-foot">
-    <button type="button" class="sbtn" id="xbgReset" title="当前线路恢复默认参数">恢复默认</button>
+    <button type="button" class="sbtn" id="xbgReset" title="清除当前线路的背景图并恢复默认参数">恢复默认</button>
     <span class="sp"></span>
     <button type="button" class="sbtn" id="xbgCancel">取消</button>
     <button type="button" class="sbtn xbg-save" id="xbgSave">保存</button>

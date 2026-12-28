@@ -326,7 +326,7 @@ body::before{
 .aggrow{display:none; align-items:center; gap:10px; margin:0 3px 9px; font-size:var(--fs-sm); color:var(--dim)}
 .aggrow.on{display:flex}
 #aggpill{
-  color:#8ab8f7; background:rgba(90,162,245,.10); border:1px solid rgba(90,162,245,.30);
+  color:var(--accent-text); background:var(--accent-soft); border:1px solid var(--accent-line);
   padding:3px 11px; border-radius:999px; font-variant-numeric:tabular-nums;
 }
 #flash{
@@ -842,11 +842,7 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible, .cbtn:focus-vis
 .row.me .bbl{background:var(--bub-me); border-color:transparent; color:var(--bub-me-fg)}
 :root[data-theme="light"] .row.me .bbl{box-shadow:0 5px 16px color-mix(in srgb, var(--accent) 22%, transparent)}
 
-/* ---------- 连续同一角色消息合并（.cont） ---------- */
-.row.cont{margin-top:-10px; margin-bottom:10px}
-.row.cont .av{visibility:hidden}
-.row.cont .bbl{border-top-left-radius:16px}
-.row.me.cont .bbl{border-top-right-radius:16px}
+/* ---------- 连续消息不再合并：每条消息都带自己的头像与名字（见 app.js itemHtml） ---------- */
 
 /* ---------- 系统提示条统一 ---------- */
 .sys span{border-style:solid; border-color:var(--line); background:var(--sys-bg); color:var(--dim)}
@@ -955,25 +951,24 @@ button:focus-visible, a:focus-visible, [tabindex]:focus-visible, .cbtn:focus-vis
 .pp-group-b > .ssec:first-child{margin-top:6px}
 .pp-group-b > .srow:first-child{padding-top:6px}
 
-/* ---------- 输入区状态条统一（引用 / 多选 / 聚合倒计时） ---------- */
-#replybar, #aggrow.on, #selbar.on{
+/* ---------- 输入区状态条统一（引用 / 多选） ---------- */
+#replybar, #selbar.on{
   display:flex; align-items:center; gap:8px; margin:0 3px 8px; padding:6px 10px;
   background:var(--panel2); border:1px solid var(--line); border-radius:12px;
   font-size:var(--fs-sm); color:var(--dim); min-height:36px;
 }
 #replybar{border-left:3px solid var(--accent2)}
 #selbar.on{border-color:var(--accent-line); background:var(--accent-soft)}
-#aggrow.on{justify-content:space-between; border-color:rgba(90,162,245,.32); background:rgba(90,162,245,.08)}
 #replybar #replylabel{flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 #replybar .rp-who{font-weight:600; color:var(--accent2)}
 #selcount{flex:1}
 #replybar #replycancel{width:24px; height:24px; padding:0; flex:0 0 auto; border-radius:7px; font-size:12px}
-#selbar button, #aggrow #flash{
+#selbar button{
   font:inherit; font-size:var(--fs-xsm); padding:4px 12px; border-radius:8px; cursor:pointer;
   background:var(--raise); border:1px solid var(--line2); color:var(--text);
   transition:background .15s, border-color .15s, color .15s;
 }
-#selbar button:hover, #aggrow #flash:hover{background:var(--hover)}
+#selbar button:hover{background:var(--hover)}
 #selcopy{background:linear-gradient(140deg,var(--accent-fill),var(--accent-fill2)); border-color:transparent; color:#fff; font-weight:600}
 #selcopy:disabled{background:var(--raise); color:var(--dim2); border:1px solid var(--line2)}
 #selcancel:hover{color:#ff9c9c; border-color:rgba(240,113,113,.45)}

@@ -38,6 +38,8 @@
 /* 浅色模式（§8）：本期仅深色启用，两层整体隐藏；由 JS 据 :root[data-theme] 切换该类。
    data-theme 在跟随系统时也被 app.js 解析成具体 light/dark，故此判据可靠。 */
 #xc-bg.xc-light{ display:none; }
+/* 未设置背景图（开源版仅支持自定义上传）：空层整体隐藏，不做任何遮罩/融合。 */
+#xc-bg.xbg-empty{ display:none; }
 
 /* ===========================================================================
  * P5 编辑器浮层（仿 warp #warpmask/#warppool 的遮罩+居中模态；颜色全走变量）
@@ -70,12 +72,19 @@
 .xbg-body{display:flex; flex-direction:column; gap:4px; padding-bottom:6px}
 .xbg-sec{font-size:var(--fs-xxsm); color:var(--dim2); letter-spacing:.04em; padding:6px 2px 2px}
 
-/* 底图二选一 */
-.xbg-seg{display:flex; gap:8px; padding:0 2px 8px}
-.xbg-opt{flex:1; font:inherit; font-size:var(--fs-xsm); padding:8px 0; border-radius:9px; cursor:pointer;
-  border:1px solid var(--line); background:var(--raise); color:var(--dim)}
-.xbg-opt:hover{color:var(--text); background:var(--hover)}
-.xbg-opt.on{color:var(--accent); border-color:var(--accent); font-weight:600; background:transparent}
+/* 自定义背景：上传入口（无预设底图） */
+.xbg-up{display:flex; align-items:center; gap:10px; padding:2px 2px 4px}
+#xbgpool .xbg-up .sbtn{font:inherit; font-size:var(--fs-xsm); padding:8px 16px; border-radius:9px; cursor:pointer;
+  border:1px solid var(--line); background:var(--raise); color:var(--text)}
+#xbgpool .xbg-up .sbtn:hover{background:var(--hover)}
+#xbgpool .xbg-up .sbtn.xbg-upload{border-color:color-mix(in srgb, var(--accent) 55%, var(--line));
+  background:color-mix(in srgb, var(--accent) 14%, var(--raise)); color:var(--text); font-weight:600}
+#xbgpool .xbg-up .sbtn.xbg-upload:hover{background:color-mix(in srgb, var(--accent) 24%, var(--raise))}
+.xbg-upname{font-size:var(--fs-xxsm); color:var(--dim2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.xbg-emptyhint{padding-top:0; padding-bottom:6px}
+#xbgBody.xbg-noimg .xbg-row,
+#xbgBody.xbg-noimg .xbg-accent{opacity:.6}
+#xbgBody.xbg-noimg .xbg-row input[type=range]{pointer-events:none}
 
 /* 滑块行 */
 .xbg-row{display:flex; flex-direction:column; gap:5px; padding:7px 2px}
@@ -88,7 +97,8 @@
 .xbg-row input[type=range]::-moz-range-thumb{width:15px; height:15px; border-radius:50%;
   background:var(--accent); border:none; cursor:pointer}
 .xbg-checkrow{padding-top:9px}
-.xbg-check{flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:var(--fs-xsm); cursor:pointer}
+.xbg-check{display:flex; flex-direction:row; align-items:center; gap:8px; color:var(--text); font-size:var(--fs-xsm); cursor:pointer; user-select:none}
+.xbg-row label.xbg-check{justify-content:flex-start}
 .xbg-check input{accent-color:var(--accent); width:15px; height:15px; cursor:pointer}
 
 /* 浅色锁定：整块置灰不可编辑 */
@@ -105,11 +115,6 @@
 
 /* P6 自定义上传 / autoAccent */
 #xbgpool [hidden]{display:none !important}
-.xbg-up{display:flex; align-items:center; gap:10px; padding:0 2px 6px}
-.xbg-up .sbtn{font:inherit; font-size:var(--fs-xxsm); padding:6px 12px; border-radius:8px; cursor:pointer;
-  border:1px solid var(--line); background:var(--raise); color:var(--text)}
-.xbg-up .sbtn:hover{background:var(--hover)}
-.xbg-upname{font-size:var(--fs-xxsm); color:var(--dim2); overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 .xbg-accent{margin:2px 2px 0}
-.xbg-check input:disabled + *{cursor:default}
+.xbg-check input:disabled{cursor:default; opacity:.6}
 .xbg-status{color:var(--accent-text)}

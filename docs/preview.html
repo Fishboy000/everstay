@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everstay · README 演示稿预览</title>
+<style>
+  :root{
+    --ink:#1f2328; --sub:#5b6470; --faint:#8a94a3; --line:#e4e8ee;
+    --accent:#2eb872; --accent-ink:#1c8a54; --bg:#f4f5f8; --card:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+    font-size:16px; line-height:1.75;
+  }
+  .wrap{max-width:880px; margin:0 auto; padding:36px 22px 80px}
+  .draftbar{
+    display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center;
+    font-size:12.5px; color:var(--sub); background:#fff8e6; border:1px solid #f0dfae;
+    border-radius:10px; padding:10px 14px; margin-bottom:28px;
+  }
+  .draftbar b{color:#8a5a00; font-weight:600}
+  .draftbar code{background:rgba(0,0,0,.05); padding:1px 6px; border-radius:5px; font-size:12px}
+  .sheet{background:var(--card); border:1px solid var(--line); border-radius:18px; padding:40px 44px 52px; box-shadow:0 10px 34px rgba(20,30,50,.06)}
+  @media (max-width:640px){ .sheet{padding:26px 20px 36px; border-radius:14px} }
+
+  .kicker{display:inline-flex; align-items:center; gap:8px; font-size:12.5px; letter-spacing:.08em; color:var(--accent-ink); font-weight:600; text-transform:uppercase; margin-bottom:10px}
+  .kicker::before{content:""; width:22px; height:3px; border-radius:2px; background:var(--accent)}
+  h1{font-size:38px; line-height:1.22; margin:0 0 10px; letter-spacing:-.01em}
+  .slogan{font-size:17.5px; color:var(--sub); margin:0 0 6px}
+  .slogan em{font-style:normal; color:var(--ink); font-weight:600}
+  .meta{font-size:13.5px; color:var(--faint); margin:0 0 24px}
+
+  h2{font-size:24px; margin:46px 0 6px; letter-spacing:-.01em}
+  h2 .num{color:var(--accent); margin-right:8px; font-weight:700}
+  h3{font-size:18.5px; margin:34px 0 4px}
+  p{margin:8px 0}
+  .lead{font-size:16.5px; color:var(--ink)}
+  .dim{color:var(--sub)}
+  .rule{height:1px; background:var(--line); border:0; margin:34px 0 0}
+
+  figure{margin:16px 0 8px}
+  figure img{display:block; width:100%; height:auto; border-radius:12px; border:1px solid #d8dde5; box-shadow:0 8px 26px rgba(15,25,45,.10)}
+  figcaption{font-size:13.5px; color:var(--sub); margin-top:10px; padding-left:2px}
+  figcaption b{color:var(--ink); font-weight:600}
+
+  .ph{
+    margin:16px 0 8px; border:2px dashed #c5ccd7; border-radius:12px;
+    background:repeating-linear-gradient(135deg,#fafbfd 0 14px,#f3f5f8 14px 28px);
+    min-height:210px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px; text-align:center; padding:22px;
+  }
+  .ph .tag{font-size:11.5px; letter-spacing:.14em; color:#95a0b0; font-weight:700; border:1px solid #c5ccd7; border-radius:999px; padding:2px 10px; background:#fff}
+  .ph .t{font-size:15px; color:#5b6470; font-weight:600}
+  .ph .d{font-size:13px; color:#8a94a3; max-width:560px}
+
+  .feat{margin-top:34px}
+  .feat .body{font-size:16px}
+  .quote{color:var(--sub); font-size:15px; border-left:3px solid #dfe4ec; padding:2px 0 2px 12px; margin:10px 0 0}
+
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:14px 0 6px}
+  @media (max-width:640px){ .grid2{grid-template-columns:1fr} }
+  .grid2 figure{margin:0}
+  .grid2 figcaption{font-size:12.5px}
+
+  .pill{display:inline-block; font-size:12px; color:var(--sub); border:1px solid var(--line); border-radius:999px; padding:1px 10px; margin:0 4px 4px 0; background:#fafbfc}
+  .foot{margin-top:44px; padding-top:18px; border-top:1px solid var(--line); font-size:13px; color:var(--faint)}
+  .foot b{color:var(--sub)}
+  ul.tight{margin:8px 0 0; padding-left:22px; color:var(--sub)}
+  ul.tight li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="draftbar">
+    <b>README 演示稿（预览）</b>
+    <span>真实截图（1280 宽）· 演示角色为虚构的「苏晚」· 虚线框为待补图片占位</span>
+    <span><code>docs/screenshots/</code></span>
+  </div>
+
+  <div class="sheet">
+
+    <div class="kicker">Everstay · 开源演示</div>
+    <h1>一个会自己过日子的<br>AI 陪伴引擎</h1>
+    <p class="slogan">常在身边，<em>也有自己的日子</em>。</p>
+    <p class="meta">聊天大脑 · 人格系统 · 记忆网络 · 多端界面 · 消息桥 —— 角色全部外置为数据文件，换一个角色 = 换一组数据，代码零改动。</p>
+
+    <figure>
+      <img src="screenshots/chat-online.png" alt="深色聊天界面：刚下班到家说今天好冷，苏晚回刚收工在窗边坐着、年糕趴在腿上不肯走，又补一句你也多穿点呀">
+      <figcaption><b>一张图看懂它：</b>下班到家发一句「刚下班到家，今天好冷啊。你在干嘛呢？」，她说刚收工、在窗边坐着、年糕趴在腿上不肯走——隔了一条又追一句「你也多穿点呀，今天风是有点凶」。</figcaption>
+    </figure>
+
+    <hr class="rule">
+
+    <h2><span class="num">01</span>她有自己的日子，不是客服</h2>
+    <div class="feat">
+      <p class="body">角色有作息、有住处、有工作在忙；状态帧记着「她此刻在干嘛」。聊着聊着，她会自己接着上一条说下去：</p>
+      <ul class="tight">
+        <li>「画稿收尾了吗？今晚别又熬到一点啊」→「收尾啦，线稿刚画完，笔尖都磨秃了 / 今晚不熬一点了，就等你过来」</li>
+        <li>「那给你带杯热奶茶，少糖的」→「少糖，你还记得呀」——顺手记住你随口提过的小事</li>
+      </ul>
+    </div>
+
+    <hr class="rule">
+
+    <h2><span class="num">02</span>同一个世界，两种见面方式</h2>
+    <p class="body">线上是没见面、捧着手机聊天；切到线下，就是见面当面说话。界面、输入提示、她的语气都跟着换：</p>
+    <figure>
+      <img src="screenshots/chat-offline.png" alt="暖色线下见面界面：阿南（推门进来，搓了搓手，把奶茶递过去）外面风真大，还是屋里暖和。苏晚（接过奶茶，两只手捂着杯子，指头慢慢回温）快进来把门关上……">
+      <figcaption><b>线下 · 见面：</b>琥珀暖色界面，输入框变成「当面跟 苏晚 说点什么…」。两边的话都带着动作，像同一间屋里正在发生的事——你「（推门进来，搓了搓手，把奶茶递过去）」，她「（接过奶茶，两只手捂着杯子，指头慢慢回温）」；你说让老板多加了份莴笋，她「（夹了一筷子吹了吹）年糕刚才听见你声音就从篮子里探出头了，在那边蹲着看你呢。」</figcaption>
+    </figure>
+    <p class="dim" style="font-size:14px">（世界观也支持「两个世界 + 一扇门」，由初始化引导选择后自动切换整套规则与用词。）</p>
+
+    <hr class="rule">
+
+    <h2><span class="num">03</span>点开头像，是一张完整的人物卡</h2>
+    <p class="body">她是谁、此刻在线还是不在、以及所有能力的入口——都挂在这一张卡上，能力是插件式的：</p>
+    <figure>
+      <img src="screenshots/hero-card.png" alt="右侧滑出的人物卡：头像、名字苏晚、简介一个安静温柔有点宅的插画师、在线中，按钮有线下、聊天背景、QQ 链路、手机端、开发者管理">
+      <figcaption><b>人物卡：</b>苏晚 ·「一个安静温柔、有点宅的插画师。」· 在线中；下面是插件入口——切到线下 / 聊天背景 / QQ 链路 / 手机端 / 开发者管理。</figcaption>
+    </figure>
+
+    <hr class="rule">
+
+    <h2><span class="num">04</span>界面、主题随你定</h2>
+    <div class="grid2">
+      <figure>
+        <img src="screenshots/settings-main.png" alt="设置面板：外观、消息提醒、快捷键、语音、通用、插件管理六个磁贴">
+        <figcaption>设置六个入口：外观 / 消息提醒 / 快捷键 / 语音 / 通用 / 插件管理</figcaption>
+      </figure>
+      <figure>
+        <img src="screenshots/settings-appearance.png" alt="外观设置页：深色、浅色、跟随系统，字号，主题色四色，时间标签，表情">
+        <figcaption>外观：深色 / 浅色 / 跟随系统、字号、主题色、时间标签、表情</figcaption>
+      </figure>
+    </div>
+    <figure>
+      <img src="screenshots/chat-light.png" alt="同一段对话在浅色主题下的样子">
+      <figcaption><b>浅色主题：</b>同一段聊天切到浅色，对比度一样调过，不是简单反色。</figcaption>
+    </figure>
+
+    <hr class="rule">
+
+    <h2><span class="num">05</span>模型、温度、上下文，都在面板里</h2>
+    <figure>
+      <img src="screenshots/brain-params.png" alt="大脑参数弹窗：模型 deepseek-chat，温度 1，最大回复 tokens 800，上下文条数 50，提供商下拉框">
+      <figcaption><b>大脑参数：</b>提供商 / 模型 / 温度 / 最大回复 tokens / 上下文条数都能调；内置 DeepSeek、通义千问、Kimi、智谱、豆包、OpenAI、OpenRouter、SiliconFlow、LM Studio、Ollama 等预设，任意 OpenAI 兼容接口也行。</figcaption>
+    </figure>
+
+    <hr class="rule">
+
+    <h2><span class="num">06</span>记得你们之间的事</h2>
+    <p class="body">聊天不只是聊天：事件自动沉淀进记忆网络，按需召回；还有一个能看得见的开发者管理台，记忆条目、网络图、生活词表、人格规则都能翻：</p>
+    <div class="ph">
+      <span class="tag">占位 · 待补截图</span>
+      <div class="t">管理台 · 记忆网络 / 记忆检索（有数据版）</div>
+      <div class="d">计划画面：开发者管理台打开「记忆网络」页签，能看到记忆条目、分类与会话记录；截图待补，文案暂定如上。</div>
+    </div>
+
+    <hr class="rule">
+
+    <h2><span class="num">07</span>聊几句，把 TA 聊出来</h2>
+    <p class="body">第一次运行有初始化向导：7 个板块，世界观、角色设定、生活词表都是「你一句我一句」聊出来的；左边常驻设定预览，可以随手改，右边每轮只做定点小改写，改动处用红删绿增的修改对照标出来。</p>
+    <div class="ph">
+      <span class="tag">占位 · 待补截图</span>
+      <div class="t">初始化向导 · 角色设定：左边设定预览 + 右边引导助手问答</div>
+      <div class="d">计划画面：左侧「设定预览」已写出几节，右侧蓝色气泡的引导助手问「先聊聊你心里的 TA：TA 是个什么样的人？做什么工作、平时怎么过日子？」，下方带快捷选项。</div>
+    </div>
+    <div class="ph">
+      <span class="tag">占位 · 待补截图</span>
+      <div class="t">初始化向导 · 修改对照（git 风格红删绿增）</div>
+      <div class="d">计划画面：整篇按行展示，红底 − 删去、绿底 + 新增，改动到的字符加深高亮。</div>
+    </div>
+
+    <hr class="rule">
+
+    <h2><span class="num">08</span>出门也能接着聊</h2>
+    <p class="body">同一份大脑、同一份记忆，手机连进来接着聊（局域网扫码，聊天记录两端同步）：</p>
+    <div class="ph">
+      <span class="tag">占位 · 待补截图</span>
+      <div class="t">手机端聊天页（竖屏 390 宽）</div>
+      <div class="d">计划画面：手机浏览器里打开手机端 UI，与桌面同一段对话的移动端布局。</div>
+    </div>
+
+    <div class="foot">
+      <b>说明：</b>本页是 README 的配图与配文预览稿；截图来自独立 demo 实例的真实运行画面（真实模型对话），演示角色「苏晚」为虚构角色，仓库不包含任何真实角色数据。虚线框为后续补图占位，文案已先行定稿。
+    </div>
+
+  </div>
+</div>
+</body>
+</html>

@@ -19,7 +19,6 @@
 /* ---------------- 默认配置 ---------------- */
 /* ⚠️ offline 的语义是「穿越线」，不是「离线」（键名有误导，别被带跑）。 */
 const LINE_KEYS = ['online', 'offline'];
-const DEFAULT_IMG = { online:'assets/online.png', offline:'assets/offline.png' };
 const LIMITS = { peak:[0.40, 1.00], start:[0.00, 0.55], veil:[0.00, 1.00], brightness:[0.60, 1.00] };
 const PLUGIN_ID = 'background';
 const URL_PREFIX = 'plugins/background/';
@@ -27,13 +26,14 @@ const OVERRIDE_ID = 'bg-palette-override';
 const DEPS_POLL_MS = 1500;
 const SW_W = 120, SW_H = 160;
 
-function defaultLine(img){
-  return { source:'builtin', image:img,
+function defaultLine(){
+  /* 2026-12-28：开源版不内置预设底图，默认无背景，由用户自行上传 */
+  return { source:'none', image:'',
     peak:0.82, start:0.18, veil:1.0, vmask:true, brightness:0.85,
     autoAccent:false, palette:null };
 }
 function defaultConfig(){
-  return { online:defaultLine(DEFAULT_IMG.online), offline:defaultLine(DEFAULT_IMG.offline) };
+  return { online:defaultLine(), offline:defaultLine() };
 }
 
 /* ---------------- 规范化 ---------------- */
@@ -42,12 +42,14 @@ function clampNum(v, lo, hi, dft){
   if(!isFinite(n)) return dft;
   return Math.min(hi, Math.max(lo, n));
 }
-function normalizeLine(saved, img){
-  const D = defaultLine(img);
+function normalizeLine(saved){
+  const D = defaultLine();
   if(!saved || typeof saved !== 'object') return D;
+  /* 仅保留自定义上传的图片；旧版 builtin 预设（assets/online.png / offline.png 已不存在）迁移为无图 */
+  const custom = saved.source === 'custom' && typeof saved.image === 'string' && !!saved.image.trim();
   return {
-    source: saved.source === 'custom' ? 'custom' : 'builtin',
-    image: (typeof saved.image === 'string' && saved.image) ? saved.image : D.image,
+    source: custom ? 'custom' : 'none',
+    image: custom ? saved.image : '',
     peak: clampNum(saved.peak, ...LIMITS.peak, D.peak),
     start: clampNum(saved.start, ...LIMITS.start, D.start),
     veil: clampNum(saved.veil, ...LIMITS.veil, D.veil),
@@ -59,8 +61,8 @@ function normalizeLine(saved, img){
 }
 function normalizeConfig(saved){
   return {
-    online:  normalizeLine(saved && saved.online,  DEFAULT_IMG.online),
-    offline: normalizeLine(saved && saved.offline, DEFAULT_IMG.offline),
+    online:  normalizeLine(saved && saved.online),
+    offline: normalizeLine(saved && saved.offline),
   };
 }
 
@@ -279,7 +281,11 @@ function applyMask(){
   imgEl.style.maskComposite = 'intersect';
 }
 function applyBrightness(){ if(imgEl) imgEl.style.filter = 'brightness(' + view.brightness + ')'; }
-function applyImage(){ if(imgEl) imgEl.style.backgroundImage = 'url("' + resolveImg(view.image) + '")'; }
+function applyImage(){
+  const hasImg = !!(view && view.image);
+  if(mount) mount.classList.toggle('xbg-empty', !hasImg);
+  if(imgEl) imgEl.style.backgroundImage = hasImg ? 'url("' + resolveImg(view.image) + '")' : 'none';
+}
 function applyVeil(){
   if(!veilEl) return;
   const { r, g, b } = readBgRgb();
@@ -463,11 +469,10 @@ function cachePanel(){
     tabsWrap:$('xbgTabs'), warpHint:$('xbgWarpHint'), lightHint:$('xbgLightHint'), body:$('xbgBody'),
     rPeak:$('rPeak'), rStart:$('rStart'), rVeil:$('rVeil'), rBright:$('rBright'), vVmask:$('vVmask'),
     vPeak:$('vPeak'), vStart:$('vStart'), vVeil:$('vVeil'), vBright:$('vBright'),
-    vAccent:$('vAccent'), optCustom:$('xbgOptCustom'),
+    vAccent:$('vAccent'), accentNote:$('xbgAccentNote'), emptyHint:$('xbgEmptyHint'),
     uploadBtn:$('xbgUploadBtn'), fileInput:$('xbgFile'), upName:$('xbgUpName'), upStatus:$('xbgUpStatus'),
     reset:$('xbgReset'), cancel:$('xbgCancel'), save:$('xbgSave'),
     tabs: Array.prototype.slice.call($('xbgTabs').querySelectorAll('.xbg-tab')),
-    opts: Array.prototype.slice.call($('xbgSource').querySelectorAll('.xbg-opt')),
   };
 }
 async function injectPanel(){
@@ -491,24 +496,25 @@ function setRange(input, label, frac){
 function syncControls(){
   if(!P) return;
   const L = cfg[editKey];
+  const hasImg = L.source === 'custom' && !!L.image;
   setRange(P.rPeak, P.vPeak, L.peak);
   setRange(P.rStart, P.vStart, L.start);
   setRange(P.rVeil, P.vVeil, L.veil);
   setRange(P.rBright, P.vBright, L.brightness);
   P.vVmask.checked = !!L.vmask;
-  P.opts.forEach(o => {
-    if(o.dataset.custom){
-      o.hidden = L.source !== 'custom';
-      o.classList.toggle('on', L.source === 'custom');
-    }else{
-      o.classList.toggle('on', L.source === 'builtin' && o.dataset.img === L.image);
-    }
-  });
+  /* 没有背景图时只开放上传入口，参数置灰；上传后再启用 */
+  P.rPeak.disabled = P.rStart.disabled = P.rVeil.disabled = P.rBright.disabled = !hasImg;
+  P.vVmask.disabled = !hasImg;
+  P.body.classList.toggle('xbg-noimg', !hasImg);
+  P.emptyHint.hidden = hasImg;
+  P.accentNote.hidden = !hasImg;
+  P.uploadBtn.textContent = hasImg ? '更换图片…' : '上传图片…';
+  P.upName.hidden = !hasImg;
+  P.upName.textContent = hasImg ? basenameAsset(L.image) : '';
   /* autoAccent 勾选框：仅自定义图且确有可用强调色时可勾 */
-  const canAccent = L.source === 'custom' && !!(L.palette && L.palette.accent);
+  const canAccent = hasImg && !!(L.palette && L.palette.accent);
   P.vAccent.disabled = !canAccent;
   P.vAccent.checked = !!L.autoAccent && canAccent;
-  P.upName.textContent = L.source === 'custom' ? basenameAsset(L.image) : '';
   P.fileInput.value = '';
 }
 function syncTabVisibility(){
@@ -582,13 +588,6 @@ function bindPanel(){
     if(P.vAccent.checked && !can){ P.vAccent.checked = false; if(typeof toast==='function') toast('此图难以提取清晰主题色'); return; }
     BackgroundUI.updateLine(editKey, { autoAccent: !!P.vAccent.checked });
   });
-  P.opts.forEach(o => o.addEventListener('click', () => {
-    if(o.dataset.custom) return;                 /* “我的图”仅指示，点选走上传按钮 */
-    setStatus('');
-    BackgroundUI.updateLine(editKey, { source:'builtin', image:o.dataset.img, palette:null, autoAccent:false });
-    P.opts.forEach(x => x.classList.toggle('on', x === o));
-    syncControls();
-  }));
   P.uploadBtn.addEventListener('click', () => P.fileInput.click());
   P.fileInput.addEventListener('change', () => { if(P.fileInput.files && P.fileInput.files[0]) handleFile(P.fileInput.files[0]); });
   P.tabs.forEach(t => t.addEventListener('click', () => selectTab(t.dataset.line)));
@@ -644,7 +643,7 @@ const BackgroundUI = {
   getConfig(){ return JSON.parse(JSON.stringify(cfg)); },
   updateLine(key, patch){
     if(!LINE_KEYS.includes(key) || !patch || typeof patch !== 'object') return false;
-    cfg[key] = normalizeLine(Object.assign({}, cfg[key], patch), DEFAULT_IMG[key]);
+    cfg[key] = normalizeLine(Object.assign({}, cfg[key], patch));
     const isCur = key === curKey;
     if(isCur){ view = cfg[key]; renderLine(); }
     return isCur;
@@ -652,7 +651,7 @@ const BackgroundUI = {
   async save(){ return saveConfig(); },
   resetLine(key){
     if(!LINE_KEYS.includes(key)) return false;
-    cfg[key] = defaultLine(DEFAULT_IMG[key]);
+    cfg[key] = defaultLine();
     if(key === curKey){ view = cfg[key]; renderLine(); }
     return true;
   },

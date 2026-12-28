@@ -39,7 +39,7 @@
           <div class="qq-item"><span class="qq-k">守护 watchdog</span><span class="qq-v" id="qqwatchdog">…</span></div>
         </div>
         <div class="qq-mode" id="qqmode">当前模式：…</div>
-        <div class="qq-warn" id="qqwarn" style="display:none">⚠️ 在那边时，QQ 上角色会说"你就在我旁边" —— 别在这时开 QQ</div>
+        <div class="qq-warn" id="qqwarn" style="display:none">⚠️ 当前状态下不能开 QQ：QQ 消息会按线上状态处理，和当前场景对不上（会穿帮）</div>
         <div class="qq-qr" id="qqqr" style="display:none">
           <div class="qq-qr-box" id="qqqrbox"></div>
           <div class="qq-qr-hint" id="qqqrhint">用手机 QQ 扫这个码登录</div>
@@ -57,7 +57,7 @@
           <div class="qq-item"><span class="qq-k">监听端口 3002</span><span class="qq-v" id="qqbport">…</span></div>
         </div>
         <div class="qq-mode" id="qqbmode">当前模式：…</div>
-        <div class="qq-warn" id="qqbwarn" style="display:none">⚠️ 在那边时，QQ 上角色会说"你就在我旁边" —— 别在这时开 QQ</div>
+        <div class="qq-warn" id="qqbwarn" style="display:none">⚠️ 当前状态下不能开 QQ：QQ 消息会按线上状态处理，和当前场景对不上（会穿帮）</div>
         <div class="qq-note">ℹ️ 小号用官方 QQ Bot API，<b>没有 AppID/Secret 之外的客户端</b>，也不需要扫码；
           凭据在 <code>companion-ui\runtime\qqbot\.env</code>。启动即连，断了由 watchdog 拉起。</div>
         <div class="qq-note" id="qqbwarn2">⚠️ 两条线互斥：起小号会自动停大号（NapCat + QQ 客户端），反之亦然</div>

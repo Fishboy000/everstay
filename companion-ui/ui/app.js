@@ -235,8 +235,10 @@ function setWorld(mode, _revert){
   }
   if(Bridge.set_ui_mode){   // 返回值 = 服务端是否真写盘（桌面 True/False；手机 true/false）
     Promise.resolve(Bridge.set_ui_mode(mode)).then(ok => {
-      if(!ok && worldMode === mode && !_revert){   // 被拒：两界 QQ 链路在线时不许切穿越线 / 写盘失败
-        toast(one ? '状态没切成功，请稍后再试' : '世界没切成功：QQ 链路在线时不能进穿越线', 'err');
+      if(!ok && worldMode === mode && !_revert){   // 被拒：QQ 链路在线时不许切互斥态 / 写盘失败
+        toast(one
+          ? '没切到线下：QQ 链路在线中，QQ 消息会按「线上聊天」处理，角色会以为你们不在一处，会穿帮。请先停止 QQ 再切。'
+          : '没切到那边：QQ 链路在线中，QQ 消息会按线上状态处理，会穿帮。请先停止 QQ 再切。', 'err');
         if(prev !== mode) setWorld(prev, true);    // 回退界面（否则「界面切了、.ui_state.json 没写」）
       } else if(Bridge.reload_on_mode){
         // 手机端：**等写盘结果回来**再按新 mode 重载历史 —— 否则 GET /api/history 会抢在
@@ -259,23 +261,30 @@ function syncHeartbeat(){
 document.addEventListener('visibilitychange', () => {           // 最小化节流补偿：回前台立即刷一次 mode
   if(!document.hidden && worldMode !== 'online' && Bridge.set_ui_mode) Bridge.set_ui_mode(worldMode);
 });
-function guardQqWarp(go){
-  /* §4.6 方向 B 前端拦截：QQ 链路在跑（bridge=3002）时拒绝切穿越线；提示先停 QQ。
-     后端 Api.set_ui_mode 还会再挡一次（手机端/API 直调绕过前端时兜底）。
-     2026-12-27 一界模式：QQ 本来就归「手机联系」，不拦。 */
-  if(_isOneWorld()){ go(); return; }
+function guardQqWarp(go, targetMode){
+  /* §4.6 方向 B 前端拦截：QQ 链路在跑（bridge=3002）时拒绝切到和 QQ 互斥的态，提示原因先停 QQ。
+     两界：online 才和 QQ 兼容，进 sim_face/sim_phone 都拦；
+     一界：线上（sim_phone）本来就兼容 QQ，只拦切到线下见面（sim_face）。 */
+  const one = _isOneWorld();
+  const blockedMode = one ? (targetMode === 'sim_face') : (targetMode === 'sim_face' || targetMode === 'sim_phone');
+  if(!blockedMode){ go(); return; }
   if(!Bridge.qq_status){ go(); return; }
   Bridge.qq_status().then(s => {
-    if(s && s.bridge){ alert('QQ 链路在线中，请先停止再进穿越线'); return; }
+    if(s && s.bridge){
+      alert(one
+        ? '不能切到线下（见面）：QQ 链路在线中，QQ 消息会按「线上聊天」处理，角色会以为你们不在一处，和面对面的场景对不上（会穿帮）。\n请先停止 QQ 再切到线下。'
+        : '不能进到那边（穿越线）：QQ 链路在线中，QQ 消息会按线上状态处理，角色会以为你不在身边，和当前场景对不上（会穿帮）。\n请先停止 QQ 再进穿越线。');
+      return;
+    }
     go();
   }).catch(e => {   // F4(2026-10-12)：读不到 QQ 状态仍放行（fail-open，不误困用户），但不再静默；
     try{ console.warn('[guardQqWarp] 读 QQ 状态失败，按放行处理：', e); }catch(_){}
     go();           //   真被服务端拒时，由 setWorld 的返回值检查兜底回退
   });
 }
-function enterSim(){ guardQqWarp(() => { closeHero(); setWorld('sim_face'); toast(_isOneWorld() ? '切到线下：见面了，当面聊' : '已经到那边了'); }); }
+function enterSim(){ guardQqWarp(() => { closeHero(); setWorld('sim_face'); toast(_isOneWorld() ? '切到线下：见面了，当面聊' : '已经到那边了'); }, 'sim_face'); }
 function exitSim(){ setWorld(_isOneWorld() ? 'sim_phone' : 'online'); toast(_isOneWorld() ? '切到线上：各自忙，用手机聊' : '回到这边'); }
-function enterPhone(){ guardQqWarp(() => { setWorld('sim_phone'); toast(_isOneWorld() ? '切到线上：手机聊天' : '打开小手机'); }); }
+function enterPhone(){ guardQqWarp(() => { setWorld('sim_phone'); toast(_isOneWorld() ? '切到线上：手机聊天' : '打开小手机'); }, 'sim_phone'); }
 function exitPhone(){ setWorld('sim_face'); toast(_isOneWorld() ? '切到线下：见面了' : '收起小手机'); }
 function toggleMeet(){ if(!_isOneWorld()) return; if(worldMode === 'sim_face') exitSim(); else enterSim(); }
 window.WORLD_API = { isOne:_isOneWorld, cfg:() => WORLD_CFG, allowed:_allowedModes, defaultMode:_defaultMode, setWorld:setWorld, toggleMeet:toggleMeet };
@@ -390,19 +399,8 @@ function renderTokens(tokens){
   }
   return h;
 }
-/* 连续消息合并（2026-12-28）：同一角色、5 分钟内、无引用回复的连续消息不重复头像/名字 */
-function _msgGrouped(prev, it){
-  if(!prev || !it || prev.t !== 'msg' || it.t !== 'msg') return false;
-  if(prev.who !== it.who) return false;
-  if((prev.name || '') !== (it.name || '')) return false;
-  if(prev.reply_to || it.reply_to) return false;
-  const a = Date.parse(prev.ts || ''), b = Date.parse(it.ts || '');
-  if(isNaN(a) || isNaN(b)) return false;
-  const d = b - a;
-  return d >= 0 && d <= 5 * 60 * 1000;
-}
-
-function itemHtml(it, cont){
+/* 每条消息都完整显示头像/名字（不合并连续消息）：像 QQ 那样一条一条排下来 */
+function itemHtml(it){
   if(it.t === 'sep') return `<div class="daysep"><span>${esc(it.label)}</span></div>`;
   if(it.t === 'sys'){
     const act = it.action === 'retry'
@@ -436,10 +434,10 @@ function itemHtml(it, cont){
   } else {
     bubble = `<div class="bbl"${full?` title="${full}"`:''}><span class="txt">${body}</span></div>`;
   }
-  return `<div class="row ${me?'me':''}${cont?' cont':''}">
-    ${(me||cont)?'':(it.name ? `<div class="av ph"></div>` : `<img class="av" src="${AVA}" alt="">`)}
+  return `<div class="row ${me?'me':''}">
+    ${me?'':(it.name ? `<div class="av ph"></div>` : `<img class="av" src="${AVA}" alt="">`)}
     <div class="body-col">
-      ${(me||cont)?'':`<div class="who${it.name?' side':''}">${esc(whoName)}</div>`}
+      ${me?'':`<div class="who${it.name?' side':''}">${esc(whoName)}</div>`}
       ${rq}
       ${bubble}
       ${me && it.seq ? `<button class="recall" data-seq="${esc(it.seq)}" title="撤回并重新编辑">撤回</button>` : ''}
@@ -458,7 +456,7 @@ function playLive(el){
   el.addEventListener('animationend', off, {once:true});
   setTimeout(() => { if(el.classList.contains('live')) off(); }, 400);
 }
-let lastMsgMeta = null;   // 上一条（用于连续消息合并）
+let lastMsgMeta = null;   // 保留变量占位（旧的连续消息合并已取消）
 
 /* ---------- 空聊天态欢迎屏（2026-12-28） ---------- */
 function _lineLabel(){
@@ -498,11 +496,9 @@ function _showEmptyHero(){
 function appendItem(it){
   const hero = feed.querySelector('.empty-hero');
   if(hero) hero.remove();
-  const cont = _msgGrouped(lastMsgMeta, it);
-  const html = itemHtml(it, cont);
+  const html = itemHtml(it);
   feed.insertAdjacentHTML('beforeend', html);
   const el = feed.lastElementChild;
-  lastMsgMeta = (it.t === 'msg') ? it : null;
   /* 入场动画只在"单条新到达"时播：批量历史（renderItems）不给 .live，天然无动画。
      ⚠️ 别改成"渲染期间加 no-anim 再摘"——摘掉瞬间 animation none→fade 会重播（实测 160 条全重新起跑）。 */
   if(it.t === 'msg'){
@@ -512,7 +508,7 @@ function appendItem(it){
   msgs.scrollTop = msgs.scrollHeight;
   searchAfterRender();
   if(phoneOpen){ const pf = document.getElementById('pffeed'); if(pf){
-    pf.insertAdjacentHTML('beforeend', itemHtml(it, cont));   // 小手机浮层同步同一份消息
+    pf.insertAdjacentHTML('beforeend', itemHtml(it));   // 小手机浮层同步同一份消息
     if(it.t === 'msg') playLive(pf.lastElementChild);
   } }
 }
@@ -521,8 +517,7 @@ function renderItems(items){
   msgItems = [];
   lastMsgMeta = null;
   for(const it of (items||[])){
-    const cont = _msgGrouped(lastMsgMeta, it);
-    feed.insertAdjacentHTML('beforeend', itemHtml(it, cont));
+    feed.insertAdjacentHTML('beforeend', itemHtml(it));
     const el = feed.lastElementChild;
     lastMsgMeta = (it.t === 'msg') ? it : null;
     if(it.t === 'msg') msgItems.push({who:it.who, text:it.text || tokensPlain(it.tokens) || ((it.images && it.images.length) ? '[图片]' : ''), ts:it.ts||'', tokens:it.tokens||null, el, self:it.who==='me', seq:it.seq||null, name:it.name||null});

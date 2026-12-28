@@ -44,9 +44,11 @@ companion-ui/runtime/audio_clips/
 companion-ui/runtime/spk_cache/
 companion-ui/runtime/spk_*.pt
 companion-ui/runtime/tts_config.json
-# 头像目录只忽略实例头像，中性默认头像要入库（否则 clone 后头像裂图）
+# 头像目录只忽略实例头像，默认头像要入库（否则 clone 后头像裂图）
 companion-ui/ui/avatar/*
 !companion-ui/ui/avatar/default_avatar.png
+!companion-ui/ui/avatar/default_avatar_female.png
+!companion-ui/ui/avatar/default_avatar_male.png
 companion-ui/ui/plugins/background/assets/
 companion-ui/ui_recent_faces.json
 companion-ui/.mobile_auth.json
@@ -101,3 +103,5 @@ __pycache__/
 .idea/
 .trae/
 .wbtmp/
+# 内部 UI 评审物料（截图/评审稿，~39MB，不进公开仓库）
+UI美化评审/

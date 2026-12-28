@@ -48,6 +48,21 @@ async function injectDom(){
    两界：去那边/返回（online ↔ sim_face）；线上=这边，穿越线=那边。
    一界（2026-12-28）：两条线叫「线上 / 线下」，sim_phone=线上（手机聊天）/ sim_face=线下（见面当面互动）。 */
 function _isOne(){ return !!(window.WORLD_API && WORLD_API.isOne && WORLD_API.isOne()); }
+/* 人物卡菜单按钮文案按当前状态取「要去的那一边」：线上时显示线下，线下时显示线上。 */
+function _heroLabel(){
+  if(!_isOne()) return '去那边';
+  return worldMode === 'sim_face' ? '线上' : '线下';
+}
+function _updateHeroBtnLabel(){
+  if(!_isOne()) return;
+  const hcb = document.getElementById('hcwarp');
+  if(!hcb) return;
+  const lbl = _heroLabel();
+  const svg = hcb.querySelector('svg');
+  hcb.innerHTML = (svg ? svg.outerHTML : '') + lbl + '<span class="arr">›</span>';
+  hcb.title = lbl;
+  hcb.setAttribute('aria-label', lbl);
+}
 function openWarp(){
   warppool.classList.add('on'); warpmask.classList.add('on');
   const st = document.getElementById('warpstatus');
@@ -111,7 +126,8 @@ function bindWarp(){
 /* ---------- 主程序 ↔ 插件接口（04 施工单 §2.1）：控件显隐归插件自己 ---------- */
 window.WarpUI = {
   applyMode(mode){
-    if(!bphone || !phonefloat) return;             // 未 install 时什么都不做
+    _updateHeroBtnLabel();                         // 人物卡入口文案跟随当前线上/线下状态
+    if(!bphone || !phonefloat) return;             // 未 install 时其余什么都不做
     if(_isOne()){                                  // 一界：不弹小手机浮层（sim_phone 就在主窗口聊），顶栏小手机按钮也收起
       bphone.style.display = 'none';
       phonefloat.style.display = 'none';
@@ -125,7 +141,7 @@ window.WarpUI = {
 
 const _oneLabel = _isOne();
 registerPlugin({
-  id: 'warp', label: _oneLabel ? '线上 / 线下' : '去那边', title: _oneLabel ? '线上 / 线下' : '去那边', btnId: 'hcwarp',
+  id: 'warp', label: _heroLabel(), title: _heroLabel(), btnId: 'hcwarp',
   svg: '<svg viewBox="0 0 24 24"><path d="M12 2l2.4 7.6L22 12l-7.6 2.4L12 22l-2.4-7.6L2 12l7.6-2.4z"/></svg>',
   async install(){
     if(document.getElementById('phonefloat')) return;       // 幂等：已在就返回
