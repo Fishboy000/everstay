@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """角色开发者管理平台（本地小服务 + 单页前端，零第三方依赖）
-双击 记忆可视化.bat 启动，浏览器打开 http://localhost:18977
+双击 记忆可视化.bat 启动，浏览器打开 http://localhost:28777（可用环境变量 AC_ADMIN_PORT 覆盖；避开稳定版 18977）
 2026-12-08：新增 🧪 对话实测（网页逐句交互）。
 2026-12-28：重构为「开发者管理平台」——顶级导航：记忆网络（二级页签）/ 模型服务 / 我的信息 /
              世界观 / 时间线 / 生活词表 / 人格与规则 / 玩法与插件（配置接口见 admin_config_api.py）。
@@ -67,7 +67,8 @@ STATE_FILE = BASE / "memories" / ("network_state_%s.json" % _cfg_uid())
 CHECK_SCRIPT = BASE / "tests" / "check_network.py"
 BACKUP_DIR = MEM_DIR / "备份"
 LAST_BACKUP_FILE = BASE / ".last_panel_backup.json"
-PORT = 18977
+# 2026-12-28：开源版管理平台默认使用独立端口段（28777 起），避免探测/复用稳定版的 18977/18997
+PORT = int(os.environ.get("AC_ADMIN_PORT") or 28777)
 LOCK_PORT = PORT - 1        # 单实例锁端口（先例：brain.py INSTANCE_LOCK_PORT）
 DEV_TEST_SCRIPT = BASE / "tests" / "probe_realflow.py"
 DEV_TEST_SCENE = BASE / "tests" / "scene_20261208_实时打趣.txt"
@@ -2220,7 +2221,7 @@ def main():
                 webbrowser.open(f"http://127.0.0.1:{PORT}/")
                 print(f"开发者管理台已在运行 —— 已为你打开页面（未重复起实例）。")
             return
-        # 锁被占但 18977 无应答 = 旧实例 hang 死 / 锁端口被别的程序误占
+        # 锁被占但 PORT 无应答 = 旧实例 hang 死 / 锁端口被别的程序误占
         msg = (f"警告：单实例锁端口 {LOCK_PORT} 被占但 {PORT} 无服务应答。")
         if interactive:
             print(msg + " 可能存在 hang 死的残留实例；继续启动（本次无锁保护）。")

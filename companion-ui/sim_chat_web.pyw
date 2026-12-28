@@ -479,6 +479,8 @@ def save_win_state(data):
 # ---- 手机端服务开关（web_chat_server.py；v2 用 AC_MOBILE_PORT=19088）----
 MOBILE_SERVER = Path(__file__).resolve().parent / "web_chat_server.py"
 MOBILE_PORT = int(os.environ.get("AC_MOBILE_PORT") or 19078)
+# 2026-12-28：开源版开发者管理平台独立端口段（默认 28777 起；稳定版占用 18977-18997，不能混用）
+ADMIN_BASE_PORT = int(os.environ.get("AC_ADMIN_PORT") or 28777)
 
 def _mobile_running():
     """19078 是否在听：纯 urlopen 单连接（双连接会占住单线程 HTTPServer）。"""
@@ -1362,9 +1364,9 @@ def save_plugin_asset(plugin_id, name, data_b64, old_name=None):
         return {"ok": False, "error": str(e)}
 
 def _mem_viz_alive():
-    """记忆服务(18977-18997)是否在跑：纯探测，不懒启动（三态灯判据用）"""
+    """管理平台服务(ADMIN_BASE_PORT 起 21 个端口)是否在跑：纯探测，不懒启动（三态灯判据用）"""
     import urllib.request
-    for port in range(18977, 18998):
+    for port in range(ADMIN_BASE_PORT, ADMIN_BASE_PORT + 21):
         try:
             urllib.request.urlopen(
                 "http://127.0.0.1:%d/api/state" % port, timeout=0.15).read()
@@ -3377,11 +3379,12 @@ class Api:
 
     # ---- 记忆面板（记忆面板嵌入方案 阶段1：只读；写操作阶段2 一律走 viz 接口）----
     def _mem_viz_base(self):
-        """确保开发者管理台在跑（懒启动 + 端口探测 18977-18997），返回可用 base url"""
+        """确保开发者管理平台在跑（懒启动 + 端口探测 ADMIN_BASE_PORT 起 21 个端口），返回可用 base url。
+        2026-12-28：开源版独立端口段（默认 28777-28797），不探测/复用稳定版 18977-18997。"""
         import socket
         import urllib.request
-        base_port = 18977
-        max_port = 18997
+        base_port = ADMIN_BASE_PORT
+        max_port = base_port + 20
 
         def _probe(port):
             # 只用 urlopen 单连接探测：create_connection 裸连接会占住
@@ -3430,7 +3433,7 @@ class Api:
         """
         base = self._mem_viz_base()
         if not base:
-            return {"error": "记忆服务未就绪（18977-18997 无响应）"}
+            return {"error": "管理平台服务未就绪（%d-%d 无响应）" % (ADMIN_BASE_PORT, ADMIN_BASE_PORT + 20)}
         import urllib.request
         try:
             e = json.loads(urllib.request.urlopen(base + "/api/entries", timeout=5).read())
@@ -3454,7 +3457,7 @@ class Api:
         """召回测试（只读，viz 用 __viz_debug__ 隔离 uid，不污染生产状态）"""
         base = self._mem_viz_base()
         if not base:
-            return {"error": "记忆服务未就绪（18977-18997 无响应）"}
+            return {"error": "管理平台服务未就绪（%d-%d 无响应）" % (ADMIN_BASE_PORT, ADMIN_BASE_PORT + 20)}
         import urllib.request
         try:
             body = json.dumps({"text": str(text or "")}).encode("utf-8")
@@ -3466,10 +3469,10 @@ class Api:
             return {"error": str(ex)}
 
     def mem_open_viz(self):
-        """打开开发者管理台（浏览器 18977）；3 秒内重复调用去重，不再开新标签页"""
+        """打开开发者管理平台（浏览器 ADMIN_BASE_PORT）；3 秒内重复调用去重，不再开新标签页"""
         import webbrowser
         base = self._mem_viz_base()
-        url = (base or "http://127.0.0.1:18977") + "/"
+        url = (base or ("http://127.0.0.1:%d" % ADMIN_BASE_PORT)) + "/"
         now = time.time()
         last = getattr(self, "_viz_last_open", None)
         if last is not None and (now - last) < 3.0:   # 3 秒去重窗口（前端防连点 + 后端兜底）
@@ -3487,7 +3490,7 @@ class Api:
         """主库条目列表（只读）"""
         base = self._mem_viz_base()
         if not base:
-            return {"error": "记忆服务未就绪（18977-18997 无响应）"}
+            return {"error": "管理平台服务未就绪（%d-%d 无响应）" % (ADMIN_BASE_PORT, ADMIN_BASE_PORT + 20)}
         import urllib.request
         try:
             return json.loads(urllib.request.urlopen(base + "/api/entries", timeout=6).read())
