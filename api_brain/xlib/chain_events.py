@@ -231,8 +231,9 @@ def _load_events() -> list:
     """读事件库。缺失/损坏 ⇒ []；mtime+size 缓存，改文件立即生效。"""
     try:
         if not EVENTS_FILE.exists():
-            _warn_once(_EV_WARNED, "missing",
-                       "[链条事件] 事件库不存在（跳过）: %s", EVENTS_FILE)
+            if "missing" not in _EV_WARNED:      # 可选事件库未创建属正常态：只提示一次 info，不刷告警
+                _EV_WARNED.add("missing")
+                log.info("[链条事件] 事件库不存在（跳过）: %s", EVENTS_FILE)
             return []
         st = EVENTS_FILE.stat()
         key = (st.st_mtime_ns, st.st_size)
