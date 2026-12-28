@@ -144,6 +144,7 @@ const box  = document.getElementById('box');
 const pill = document.getElementById('pill');
 const pilltext = document.getElementById('pilltext');
 const tname  = document.getElementById('tname');
+const hcName = document.getElementById('hcName');
 /* 人物卡：点击侧栏头像打开，✕/点外/Esc 关闭 */
 const herocard = document.getElementById('herocard');
 const hcmask = document.getElementById('hcmask');
@@ -1951,8 +1952,12 @@ async function init(){
       if(initData.ava) AVA = initData.ava;   // 开源解耦 W4：实例头像/人物卡副标题由服务端下发
       document.querySelectorAll('img[data-ava]').forEach(im => { im.src = AVA; });
       if(tname) tname.textContent = NICK_AI;
+      if(hcName) hcName.textContent = NICK_AI;
+      document.title = NICK_AI;
+      const pfTitle = document.getElementById('pfTitle');
+      if(pfTitle) pfTitle.textContent = NICK_AI + ' · 小手机';
       const hcsb = document.getElementById('hcsb');
-      if(hcsb && initData.profile) hcsb.textContent = initData.profile;
+      if(hcsb) hcsb.textContent = initData.profile || '';
       if(inp) inp.placeholder = '跟' + NICK_AI + '说点什么…';
     }
     if(Bridge.get_ui_mode){                     // 世界状态：启动恢复上次世界 + 续心跳（非法/不允许 → 当前形态默认态）
