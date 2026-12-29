@@ -1411,7 +1411,9 @@ function toggleSettings(){ setpanel.classList.contains('on') ? closeSettings() :
   });
   document.getElementById('setnav').addEventListener('click', e => {
     const b = e.target.closest('.snav');
-    if(b) showSetPage(b.dataset.page);
+    if(!b) return;
+    if(b.dataset.page === 'guide'){ if(typeof window.openGuidePanel === 'function') window.openGuidePanel(); return; }
+    showSetPage(b.dataset.page);
   });
   document.getElementById('sback').addEventListener('click', () => showSetPage(null));
   document.addEventListener('mousedown', e => {
@@ -2179,4 +2181,311 @@ setTimeout(() => {
     const id = 'ppane-' + b.dataset.pptab;
     document.querySelectorAll('#parampool .pp-pane').forEach(pn => pn.classList.toggle('on', pn.id === id));
   }));
+})();
+
+/* ================================================================
+   使用指南助手（设置 → 使用指南）
+   ================================================================ */
+(function initGuidePanel(){
+  const panel = document.getElementById('guidepanel');
+  if(!panel) return;
+  const mask = document.getElementById('guidemask');
+  const chatEl = document.getElementById('guidChat');
+  const chapterList = document.getElementById('guidChapterList');
+  const side = document.getElementById('guidSide');
+  const metaEl = document.getElementById('guidMeta');
+  const input = document.getElementById('guidInput');
+  const sendBtn = document.getElementById('guidSend');
+  const src = document.getElementById('guidesrc');
+  const srcTitle = document.getElementById('guideSrcTitle');
+  const srcBody = document.getElementById('guideSrcBody');
+  const srcMask = document.getElementById('guidesrcmask');
+  const srcClose = document.getElementById('guideSrcClose');
+  const chips = document.getElementById('guidChips');
+
+  let sections = [];
+  let sectionMap = {};
+  let loaded = false;
+  let busy = false;
+  let history = [];
+
+  function gdEsc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function gdInline(s){
+    const codes = [];
+    s = s.replace(/`([^`\n]+)`/g, (m, c) => {
+      codes.push('<code>' + c + '</code>');
+      return '\u0000C' + (codes.length - 1) + '\u0000';
+    });
+    s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+    s = s.replace(/\u0000C(\d+)\u0000/g, (m, i) => codes[+i] || '');
+    return s;
+  }
+  function gdSplitRow(line){
+    let t = String(line || '').trim();
+    if(t.startsWith('|')) t = t.slice(1);
+    if(t.endsWith('|')) t = t.slice(0, -1);
+    return t.split('|').map(x => x.trim());
+  }
+  function gdMd(srcText){
+    let text = gdEsc(String(srcText || '').replace(/\r\n/g, '\n'));
+    const fences = [];
+    text = text.replace(/```[^\n]*\n([\s\S]*?)```/g, (m, code) => {
+      fences.push('<pre><code>' + code.replace(/\n$/, '') + '</code></pre>');
+      return '\u0000F' + (fences.length - 1) + '\u0000';
+    });
+    const lines = text.split('\n');
+    const out = [];
+    let i = 0;
+    const isBlockStart = ln => /^\s*(#{1,4}\s+|[-*+]\s+|\d+[.)]\s+|>\s?|```)/.test(ln) || /^\s*(---+|\*\*\*+)\s*$/.test(ln);
+    while(i < lines.length){
+      const line = lines[i];
+      if(!line.trim()){ i++; continue; }
+      const fm = line.trim().match(/^\u0000F(\d+)\u0000$/);
+      if(fm){ out.push(fences[+fm[1]] || ''); i++; continue; }
+      if(/^\s*(---+|\*\*\*+)\s*$/.test(line)){ out.push('<hr>'); i++; continue; }
+      const hm = line.match(/^\s*(#{1,4})\s+(.+?)\s*$/);
+      if(hm){ out.push('<h' + (hm[1].length <= 2 ? '4' : '5') + '>' + gdInline(hm[2]) + '</h' + (hm[1].length <= 2 ? '4' : '5') + '>'); i++; continue; }
+      // 表格：当前行含 |，下一行是 |---|---| 分隔行
+      if(line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])){
+        const head = gdSplitRow(line);
+        const aligns = gdSplitRow(lines[i + 1]);
+        i += 2;
+        const body = [];
+        while(i < lines.length && lines[i].includes('|') && lines[i].trim()){ body.push(gdSplitRow(lines[i])); i++; }
+        let html = '<table><thead><tr>';
+        head.forEach(c => { html += '<th>' + gdInline(c) + '</th>'; });
+        html += '</tr></thead><tbody>';
+        body.forEach(row => {
+          html += '<tr>';
+          for(let k = 0; k < head.length; k++) html += '<td>' + gdInline(row[k] || '') + '</td>';
+          html += '</tr>';
+        });
+        html += '</tbody></table>';
+        out.push(html); continue;
+      }
+      // 引用
+      if(/^\s*>\s?/.test(line)){
+        const q = [];
+        while(i < lines.length && /^\s*>\s?/.test(lines[i])){ q.push(lines[i].replace(/^\s*>\s?/, '')); i++; }
+        out.push('<blockquote>' + gdInline(q.join('<br>')) + '</blockquote>'); continue;
+      }
+      // 列表（有序 / 无序）
+      const lm = line.match(/^\s*([-*+]|\d+[.)])\s+(.+)$/);
+      if(lm){
+        const ordered = /^\d/.test(lm[1]);
+        const tag = ordered ? 'ol' : 'ul';
+        let html = '<' + tag + '>';
+        while(i < lines.length){
+          const m = lines[i].match(/^\s*([-*+]|\d+[.)])\s+(.+)$/);
+          if(!m || /^\d/.test(m[1]) !== ordered) break;
+          let item = m[2];
+          i++;
+          // 缩进延续行并入上一项
+          while(i < lines.length && lines[i].trim() && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[i]) && !isBlockStart(lines[i]) && !lines[i].includes('|')){
+            item += '<br>' + lines[i].trim(); i++;
+          }
+          html += '<li>' + gdInline(item) + '</li>';
+        }
+        html += '</' + tag + '>';
+        out.push(html); continue;
+      }
+      // 普通段落
+      const para = [];
+      while(i < lines.length && lines[i].trim() && !isBlockStart(lines[i]) && !(lines[i].includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1]))){
+        para.push(lines[i].trim()); i++;
+      }
+      if(para.length) out.push('<p>' + gdInline(para.join('<br>')) + '</p>');
+      else { out.push('<p>' + gdInline(line.trim()) + '</p>'); i++; }
+    }
+    return out.join('');
+  }
+
+  const WELCOME_HTML = `
+    <div class="gd-welcome" id="guidWelcome">
+      <div class="gd-wbadge">本地知识库 · 《使用指南》</div>
+      <div class="gd-wtitle">有操作问题，直接问我就好</div>
+      <div class="gd-wdesc">我会从《使用指南》里跨章节找答案，整理成能照着做的步骤，并标明出处。指南里没写到的内容我会直说，不瞎编；也可以直接点左侧章节看原文。</div>
+    </div>`;
+
+  function scrollBottom(){ try{ chatEl.scrollTop = chatEl.scrollHeight; }catch(_){} }
+  function hideWelcome(){ const w = document.getElementById('guidWelcome'); if(w) w.style.display = 'none'; }
+
+  function addMsg(role, html, opts){
+    opts = opts || {};
+    hideWelcome();
+    const el = document.createElement('div');
+    el.className = 'gd-msg ' + role + (opts.error ? ' error' : '');
+    const ava = role === 'user' ? '你' : '?';
+    el.innerHTML = `<div class="gd-ava">${ava}</div><div class="gd-msg-body">
+      <div class="gd-bubble">${html}</div>
+      ${opts.sources && opts.sources.length ? `<div class="gd-sources"></div>` : ''}
+      ${opts.retry ? `<button type="button" class="gd-retry">重试</button>` : ''}
+      ${role === 'user' ? '' : '<div class="gd-meta">指南助手 · 基于《使用指南》</div>'}
+    </div>`;
+    if(opts.sources && opts.sources.length){
+      const box = el.querySelector('.gd-sources');
+      opts.sources.forEach(s => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'gd-src';
+        b.textContent = '原文：' + (s.title || s.id || '章节');
+        b.addEventListener('click', () => showSource(s.id));
+        box.appendChild(b);
+      });
+    }
+    if(opts.retry){
+      el.querySelector('.gd-retry').addEventListener('click', () => askGuide(opts.retry));
+    }
+    chatEl.appendChild(el);
+    scrollBottom();
+    return el;
+  }
+  function addTyping(){
+    const el = document.createElement('div');
+    el.className = 'gd-msg assistant'; el.id = 'guidTyping';
+    el.innerHTML = '<div class="gd-ava">?</div><div class="gd-msg-body"><div class="gd-bubble"><span class="gd-typing"><i></i><i></i><i></i></span> 正在查阅指南并整理步骤…</div></div>';
+    chatEl.appendChild(el); scrollBottom();
+  }
+  function removeTyping(){ const t = document.getElementById('guidTyping'); if(t) t.remove(); }
+
+  function renderChapters(){
+    chapterList.innerHTML = '';
+    if(!sections.length){
+      chapterList.innerHTML = '<div class="gd-loading">没有可显示的章节</div>';
+      return;
+    }
+    sections.forEach(sec => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'gd-ch-item' + (sec.level === 3 ? ' lv3' : ' lv2');
+      b.textContent = sec.title || sec.id;
+      b.title = sec.title || sec.id;
+      b.addEventListener('click', () => { showSource(sec.id); if(side.classList.contains('side-open')) side.classList.remove('side-open'); });
+      chapterList.appendChild(b);
+    });
+  }
+  function loadChapters(){
+    if(typeof Bridge.guide_chapters !== 'function'){
+      chapterList.innerHTML = '<div class="gd-loading">当前端不支持指南</div>';
+      return;
+    }
+    Promise.resolve(Bridge.guide_chapters()).then(res => {
+      if(!res || res.ok === false){
+        chapterList.innerHTML = '<div class="gd-loading">' + gdEsc((res && res.error) || '指南读取失败') + '</div>';
+        return;
+      }
+      sections = Array.isArray(res.sections) ? res.sections : [];
+      sectionMap = {};
+      sections.forEach(s => { sectionMap[s.id] = s; });
+      loaded = true;
+      renderChapters();
+      metaEl.textContent = 'AI 指南助手 · 基于《使用指南》' + (res.version ? ' v' + res.version : '');
+    }).catch(e => {
+      chapterList.innerHTML = '<div class="gd-loading">指南读取失败：' + gdEsc((e && e.message) || e) + '</div>';
+    });
+  }
+
+  function showSource(id){
+    const sec = sectionMap[id];
+    if(!sec){
+      // 章节还没加载完时兜底拉一次
+      if(!loaded && typeof Bridge.guide_chapters === 'function'){
+        Promise.resolve(Bridge.guide_chapters()).then(res => {
+          if(res && res.ok !== false){
+            sections = res.sections || [];
+            sectionMap = {}; sections.forEach(s => sectionMap[s.id] = s);
+            loaded = true; renderChapters();
+            if(sectionMap[id]) showSource(id);
+          }
+        }).catch(()=>{});
+      }
+      return;
+    }
+    srcTitle.textContent = sec.title || ('章节 ' + id);
+    srcBody.innerHTML = gdMd(sec.content || '（本章节暂无额外文字）');
+    src.classList.add('on'); src.setAttribute('aria-hidden', 'false');
+    try{ srcBody.scrollTop = 0; }catch(_){}
+  }
+  function closeSource(){ src.classList.remove('on'); src.setAttribute('aria-hidden', 'true'); }
+
+  function askGuide(question){
+    const q = String(question == null ? '' : question).trim();
+    if(!q || busy) return;
+    if(typeof Bridge.guide_ask !== 'function'){
+      addMsg('assistant', gdEsc('当前端暂不支持指南助手。'), {error: true});
+      return;
+    }
+    busy = true;
+    input.disabled = true; sendBtn.disabled = true;
+    addMsg('user', gdEsc(q), {});
+    const histToSend = history.slice(-8);
+    addTyping();
+    Promise.resolve(Bridge.guide_ask(q, histToSend)).then(res => {
+      removeTyping();
+      if(res && res.ok){
+        addMsg('assistant', gdMd(res.answer || ''), {sources: res.sources || []});
+        history.push({role: 'user', content: q});
+        history.push({role: 'assistant', content: String(res.answer || '')});
+        if(history.length > 12) history = history.slice(-12);
+      }else{
+        const msg = (res && res.error) || '指南助手暂时无法回答，请稍后重试。';
+        addMsg('assistant', gdEsc(msg), {error: true, retry: (res && res.no_match) ? null : q});
+      }
+    }).catch(e => {
+      removeTyping();
+      addMsg('assistant', gdEsc('指南助手暂时无法回答：' + ((e && e.message) || e)), {error: true, retry: q});
+    }).finally(() => {
+      busy = false; input.disabled = false; sendBtn.disabled = false;
+      try{ input.focus(); }catch(_){}
+    });
+  }
+  function resetChat(){
+    if(busy) return;
+    history = [];
+    chatEl.innerHTML = WELCOME_HTML;
+    try{ input.focus(); }catch(_){}
+  }
+  function openGuidePanel(){
+    const sp = document.getElementById('setpanel');
+    if(sp) sp.classList.remove('on');
+    panel.classList.add('on'); panel.setAttribute('aria-hidden', 'false');
+    if(!chatEl.children.length) chatEl.innerHTML = WELCOME_HTML;
+    if(!loaded) loadChapters();
+    try{ input.focus(); }catch(_){}
+  }
+  function closeGuidePanel(){
+    closeSource();
+    side.classList.remove('side-open');
+    panel.classList.remove('on'); panel.setAttribute('aria-hidden', 'true');
+  }
+  window.openGuidePanel = openGuidePanel;
+
+  document.getElementById('guidback').addEventListener('click', () => {
+    closeGuidePanel();
+    if(typeof window.openSettings === 'function') window.openSettings();
+  });
+  document.getElementById('guidclose').addEventListener('click', closeGuidePanel);
+  mask.addEventListener('click', closeGuidePanel);
+  document.getElementById('guidchapters').addEventListener('click', () => side.classList.toggle('side-open'));
+  document.getElementById('guidnew').addEventListener('click', resetChat);
+  document.getElementById('guideSrcClose').addEventListener('click', closeSource);
+  srcMask.addEventListener('click', closeSource);
+  sendBtn.addEventListener('click', () => { const v = input.value; input.value = ''; askGuide(v); });
+  input.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); const v = input.value; input.value = ''; askGuide(v); } });
+  chips.addEventListener('click', e => {
+    const b = e.target.closest('.gd-chip');
+    if(b) askGuide(b.dataset.q || b.textContent);
+
+  });
+  document.addEventListener('keydown', e => {
+    if(e.key !== 'Escape') return;
+    if(src.classList.contains('on')){
+      e.preventDefault(); e.stopPropagation(); closeSource(); return;
+    }
+    if(panel.classList.contains('on')){
+      e.preventDefault(); e.stopPropagation(); closeGuidePanel();
+    }
+  }, true);
 })();

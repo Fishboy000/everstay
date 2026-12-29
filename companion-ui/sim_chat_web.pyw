@@ -3447,6 +3447,36 @@ class Api:
         except Exception as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 
+    # ---- 使用指南助手（设置 → 使用指南）----
+    # 知识库 = 仓库根目录《使用指南.md》；检索 + 后台辅助模型整理在 api_brain/guide_ai.py。
+    def _guide_mod(self):
+        import importlib.util
+        f = Path(__file__).resolve().parent.parent / "api_brain" / "guide_ai.py"
+        spec = importlib.util.spec_from_file_location("everstay_guide_ai", str(f))
+        m = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(m)
+        return m
+
+    def guide_chapters(self):
+        try:
+            return self._guide_mod().guide_chapters()
+        except Exception as e:
+            return {"ok": False, "error": "指南读取失败：%s: %s" % (type(e).__name__, e)}
+
+    def guide_ask(self, question, history_json=None):
+        """问指南助手；history_json 为最近几轮对话的 JSON 字符串（可选）。"""
+        hist = history_json
+        if isinstance(hist, str):
+            try:
+                hist = json.loads(hist) if hist.strip() else []
+            except Exception:
+                hist = []
+        try:
+            return self._guide_mod().guide_ask(str(question or ""), history=hist)
+        except Exception as e:
+            _log_write("[guide_ask] 异常: %r" % (e,))
+            return {"ok": False, "error": "指南助手暂时无法回答，请稍后重试。"}
+
     # ---- 记忆面板（记忆面板嵌入方案 阶段1：只读；写操作阶段2 一律走 viz 接口）----
     def _mem_viz_base(self):
         """确保开发者管理平台在跑（懒启动 + 端口探测 ADMIN_BASE_PORT 起 21 个端口），返回可用 base url。

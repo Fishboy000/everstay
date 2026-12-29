@@ -40,6 +40,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "api_brain"))
 sys.path.insert(0, str(BASE))
 
 import brain
+import guide_ai
 from _shared_serialize import (
     NICK_ME, NICK_AI, PANEL_FACES, build_history_items,
     HistMutex, gen_seq,
@@ -773,6 +774,9 @@ class Handler(BaseHTTPRequestHandler):
                             _log.warning("[do_GET] 静默异常（原 except: pass）", exc_info=True)
             self._send(200, json.dumps(_load_history(tail, after), ensure_ascii=False),
                        "application/json; charset=utf-8")
+        elif p == "/api/guide/chapters":
+            self._send(200, json.dumps(guide_ai.guide_chapters(), ensure_ascii=False),
+                       "application/json; charset=utf-8")
         else:
             self._send(404, "not found")
 
@@ -838,6 +842,19 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception as e:
                     self._send(500, json.dumps({"error": str(e)}, ensure_ascii=False),
                                "application/json; charset=utf-8")
+        elif p == "/api/guide/ask":
+            body = self._read_body()
+            if body is None:
+                return
+            try:
+                res = guide_ai.guide_ask(str(body.get("question") or ""),
+                                         history=body.get("history") or [])
+            except Exception as e:
+                _log.warning("[guide_ask] 异常: %r", e)
+                res = {"ok": False, "error": "指南助手暂时无法回答，请稍后重试。"}
+            self._send(200 if res.get("ok") else 400,
+                       json.dumps(res, ensure_ascii=False),
+                       "application/json; charset=utf-8")
         else:
             self._send(404, "not found")
 

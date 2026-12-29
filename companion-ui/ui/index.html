@@ -53,6 +53,7 @@
         <button class="snav" data-page="voice">语音 <span class="arr">›</span></button>
         <button class="snav" data-page="general">通用 <span class="arr">›</span></button>
         <button class="snav" data-page="plugins">插件管理 <span class="arr">›</span></button>
+        <button class="snav guide-nav" id="setguide" data-page="guide" type="button">使用指南 <span class="arr">›</span></button>
       </div>
       <div class="setpage" id="page-appearance">
         <div class="ssec">外观主题</div>
@@ -161,6 +162,68 @@
       <div class="srow" style="margin-top:12px">
         <button class="sclose" id="sback" style="display:none">返回</button>
         <button class="sclose" id="sclose2">关闭</button>
+      </div>
+    </div>
+
+    <!-- ===== 使用指南助手（设置 → 使用指南） ===== -->
+    <div id="guidepanel" aria-hidden="true">
+      <div class="gd-mask" id="guidemask"></div>
+      <div class="gd-box" role="dialog" aria-modal="true" aria-label="使用指南">
+        <header class="gd-head">
+          <button class="gd-hbtn gd-back" id="guidback" type="button" title="返回设置">‹ 设置</button>
+          <div class="gd-title-wrap">
+            <div class="gd-mark">?</div>
+            <div class="gd-title-text">
+              <div class="gd-title">使用指南</div>
+              <div class="gd-sub" id="guidMeta">AI 指南助手 · 基于《使用指南》</div>
+            </div>
+          </div>
+          <div class="gd-head-actions">
+            <button class="gd-hbtn" id="guidchapters" type="button" title="浏览章节">章节</button>
+            <button class="gd-hbtn" id="guidnew" type="button" title="清空当前对话">新对话</button>
+            <button class="gd-hbtn gd-close" id="guidclose" type="button" title="关闭">✕</button>
+          </div>
+        </header>
+        <div class="gd-body">
+          <aside class="gd-side" id="guidSide">
+            <div class="gd-side-title">指南章节</div>
+            <div class="gd-chapters" id="guidChapterList"><div class="gd-loading">加载中…</div></div>
+            <div class="gd-side-note">点章节直接看原文；平时直接提问，助手会从《使用指南》里找相关章节整理回答。</div>
+          </aside>
+          <section class="gd-chat-wrap">
+            <div class="gd-chat" id="guidChat"></div>
+            <div class="gd-composer">
+              <div class="gd-chips" id="guidChips">
+                <button class="gd-chip" type="button" data-q="QQ 怎么连？">QQ 怎么连？</button>
+                <button class="gd-chip" type="button" data-q="语音开了没声音怎么办？">语音没声音</button>
+                <button class="gd-chip" type="button" data-q="怎么换模型？">怎么换模型？</button>
+                <button class="gd-chip" type="button" data-q="初始化到一半关掉了怎么办？">初始化中断</button>
+                <button class="gd-chip" type="button" data-q="怎么重置数据？">怎么重置数据？</button>
+                <button class="gd-chip" type="button" data-q="QQ 发消息没回复怎么排查？">QQ 没回复</button>
+              </div>
+              <div class="gd-input-row">
+                <input id="guidInput" type="text" placeholder="描述你遇到的问题…" autocomplete="off">
+                <button class="gd-send" id="guidSend" type="button">发送</button>
+              </div>
+              <div class="gd-hint">回答基于本地《使用指南》；模型不可用时可以直接点章节看原文。</div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== 指南原文弹窗 ===== -->
+    <div id="guidesrc" aria-hidden="true">
+      <div class="gs-mask" id="guidesrcmask"></div>
+      <div class="gs-box" role="dialog" aria-modal="true" aria-label="指南原文">
+        <div class="gs-head">
+          <div>
+            <div class="gs-kicker">使用指南 · 原文</div>
+            <div class="gs-title" id="guideSrcTitle"></div>
+          </div>
+          <button class="gd-hbtn gd-close" id="guideSrcClose" type="button" title="关闭">✕</button>
+        </div>
+        <div class="gs-body" id="guideSrcBody"></div>
       </div>
     </div>
 

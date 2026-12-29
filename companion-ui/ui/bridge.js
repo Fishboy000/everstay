@@ -69,6 +69,8 @@ window.Bridge = (() => {
       open_log:            () => _call('open_log'),
       update_check:        () => _call('update_check'),
       update_apply:        (confirmRules, skipRules) => _call('update_apply', !!confirmRules, !!skipRules),
+      guide_chapters:      () => _call('guide_chapters'),
+      guide_ask:           (q, history) => _call('guide_ask', q, history ? JSON.stringify(history) : ''),
       get_win_rect:        () => _call('get_win_rect'),
       get_win_size:        () => _call('get_win_size'),
       move_to:             (x, y) => _call('move_to', x, y),
@@ -356,6 +358,19 @@ window.Bridge = (() => {
     retry_timeout:() => Promise.resolve(null),
     start_brain:  () => Promise.resolve(null),
     open_log:     () => Promise.resolve(null),
+    guide_chapters: async function(){
+      try{ return await _j('/api/guide/chapters'); }
+      catch(e){ return {ok: false, error: '指南读取失败：' + ((e && e.message) || e)}; }
+    },
+    guide_ask: async function(q, history){
+      try{
+        return await _j('/api/guide/ask', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({question: q, history: history || []}),
+        });
+      }catch(e){ return {ok: false, error: '指南助手暂时无法连接：' + ((e && e.message) || e)}; }
+    },
     get_win_rect: () => Promise.resolve(null),
     get_win_size: () => Promise.resolve(null),
     move_to:      () => Promise.resolve(null),
