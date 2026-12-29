@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Everstay · 使用指南 Demo</title>
+<style>
+  :root{
+    --bg:#101415; --panel:#1e2325; --panel2:#242a2c; --panel3:#2b3235;
+    --line:rgba(255,255,255,.08); --line2:rgba(255,255,255,.14);
+    --text:#eef3f1; --dim:#a5b1ae; --dim2:#73807d;
+    --accent:#35c396; --accent-soft:rgba(53,195,150,.13); --accent-line:rgba(53,195,150,.35);
+    --cyan:#49c6d1; --warn:#e8a64a;
+    --bubble-ai:#252c2e; --bubble-user:#20473d;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei UI","Noto Sans SC",sans-serif;
+    color:var(--text); background:
+      radial-gradient(900px 500px at 15% 0%, rgba(40,130,108,.22), transparent 60%),
+      radial-gradient(800px 500px at 90% 100%, rgba(32,80,92,.25), transparent 60%),
+      #0f1314;
+    display:flex; min-height:100vh; align-items:center; justify-content:center; padding:24px;
+  }
+  button{font:inherit;color:inherit}
+  .hidden{display:none !important}
+
+  /* 背景聊天占位，模拟主界面遮罩 */
+  .bg-ghost{position:fixed;inset:0;overflow:hidden;pointer-events:none;opacity:.35;filter:blur(.4px)}
+  .bg-ghost .ghost-msg{position:absolute;padding:10px 14px;border-radius:14px;background:rgba(255,255,255,.045);
+    color:rgba(255,255,255,.24);border:1px solid rgba(255,255,255,.04);font-size:14px}
+  .bg-ghost .g1{left:8%;top:8%;width:180px;height:44px}
+  .bg-ghost .g2{right:6%;top:14%;width:260px;height:64px}
+  .bg-ghost .g3{left:5%;bottom:14%;width:240px;height:54px}
+  .bg-ghost .g4{right:9%;bottom:9%;width:220px;height:78px}
+
+  /* ===== 设置页 ===== */
+  .settings-wrap{width:min(620px, 94vw);position:relative;z-index:1}
+  .settings-card{
+    background:linear-gradient(180deg,#202527 0%,#1c2123 100%);
+    border:1px solid var(--line); border-radius:20px;
+    box-shadow:0 24px 70px rgba(0,0,0,.45); padding:26px 28px 22px;
+  }
+  .settings-title{font-size:23px;font-weight:700;letter-spacing:.5px;margin:0 0 22px;color:#f4f8f6}
+  .settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+  .set-card{
+    display:flex;flex-direction:column;align-items:flex-start;gap:11px;
+    padding:18px 18px 16px;border-radius:14px;border:1px solid var(--line);
+    background:linear-gradient(180deg,#272d30 0%,#23292b 100%);
+    text-align:left;cursor:pointer;transition:background .15s,border-color .15s;
+  }
+  .set-card:hover{background:#2d3538;border-color:var(--line2)}
+  .set-card .ico{
+    width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);
+    font-weight:700;font-size:14px;
+  }
+  .set-card .label{font-size:15px;font-weight:600;color:#e8efed}
+  .set-card .sub{font-size:12px;color:var(--dim2)}
+  .guide-card{
+    grid-column:1 / -1;flex-direction:row;align-items:center;gap:14px;padding:16px 18px;
+    background:linear-gradient(90deg,rgba(53,195,150,.12),rgba(73,198,209,.06));
+    border-color:rgba(53,195,150,.3);
+  }
+  .guide-card:hover{border-color:rgba(53,195,150,.55);background:linear-gradient(90deg,rgba(53,195,150,.18),rgba(73,198,209,.08))}
+  .guide-card .ico{font-size:17px}
+  .guide-card .guide-copy{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+  .guide-card .guide-copy strong{font-size:15px;color:#effaf6}
+  .guide-card .guide-copy small{font-size:12px;color:#9dbcb4}
+  .guide-card .go{font-size:20px;color:#88bdb0;padding-right:2px}
+  .settings-foot{display:flex;justify-content:flex-end;margin-top:20px}
+  .close-btn{border:1px solid var(--line2);background:#2a3133;border-radius:11px;padding:9px 20px;font-size:14px;color:#dbe6e2;cursor:pointer}
+  .close-btn:hover{background:#333c3f}
+
+  /* ===== 指南助手面板 ===== */
+  .guide-shell{width:min(1120px, 96vw);height:min(780px, 90vh);position:relative;z-index:2}
+  .guide-panel{
+    height:100%;display:flex;flex-direction:column;overflow:hidden;
+    background:linear-gradient(180deg,#1e2426 0%,#191e20 100%);
+    border:1px solid var(--line2);border-radius:20px;box-shadow:0 28px 90px rgba(0,0,0,.55);
+  }
+  .guide-head{
+    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    padding:16px 20px;border-bottom:1px solid var(--line);background:rgba(255,255,255,.02);
+  }
+  .guide-head .hleft{display:flex;align-items:center;gap:12px;min-width:0}
+  .guide-mark{
+    width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    background:var(--accent-soft);border:1px solid var(--accent-line);color:var(--accent);font-weight:700;
+  }
+  .guide-head h2{font-size:17px;margin:0;font-weight:700;white-space:nowrap}
+  .guide-head .sub{font-size:12px;color:var(--dim2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .head-actions{display:flex;gap:8px}
+  .ghost-btn{border:1px solid var(--line2);background:rgba(255,255,255,.03);border-radius:9px;padding:7px 12px;font-size:12.5px;color:#dbe6e2;cursor:pointer}
+  .ghost-btn:hover{background:rgba(255,255,255,.07)}
+
+  .guide-body{display:flex;min-height:0;flex:1}
+  .chapter-drawer{
+    width:248px;flex:0 0 248px;border-right:1px solid var(--line);padding:14px 12px;overflow-y:auto;
+    background:rgba(0,0,0,.12);
+  }
+  .drawer-title{font-size:11px;letter-spacing:1.5px;color:var(--dim2);padding:4px 8px 9px;text-transform:uppercase}
+  .chapter-item{
+    display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;border:0;background:transparent;
+    padding:10px 10px;border-radius:9px;cursor:pointer;color:#cfdbd7;margin-bottom:2px;
+  }
+  .chapter-item:hover{background:rgba(255,255,255,.055);color:#f1f8f5}
+  .chapter-item b{font-weight:600;font-size:13px}
+  .chapter-item span{font-size:11px;color:var(--dim2);line-height:1.45}
+  .drawer-note{margin:14px 8px 0;padding-top:12px;border-top:1px solid var(--line);font-size:11px;color:var(--dim2);line-height:1.6}
+
+  .chat-wrap{flex:1;display:flex;flex-direction:column;min-width:0}
+  .chat-scroll{flex:1;overflow-y:auto;padding:22px 26px 10px;scroll-behavior:smooth}
+  .welcome{
+    max-width:680px;margin:12px auto 20px;padding:22px 22px 18px;border:1px solid var(--line);
+    border-radius:16px;background:linear-gradient(135deg,rgba(53,195,150,.08),rgba(255,255,255,.02));
+  }
+  .welcome .badge{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--accent);
+    background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:99px;padding:3px 9px;margin-bottom:10px}
+  .welcome h3{margin:0 0 8px;font-size:18px}
+  .welcome p{margin:0;color:var(--dim);font-size:13px;line-height:1.7}
+  .welcome .demo-note{font-size:11px;color:var(--dim2);margin-top:10px}
+
+  .msg{display:flex;gap:10px;margin:0 auto 18px;max-width:780px;align-items:flex-start}
+  .msg.user{flex-direction:row-reverse}
+  .avatar{width:30px;height:30px;border-radius:10px;flex:0 0 30px;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:700;background:#2b3336;color:#b9c8c4;border:1px solid var(--line)}
+  .msg.ai .avatar{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
+  .msg .content{max-width:min(680px, 86%);min-width:0}
+  .bubble{padding:12px 15px;border-radius:14px;font-size:13.5px;line-height:1.72;word-break:break-word}
+  .msg.ai .bubble{background:var(--bubble-ai);border:1px solid var(--line);border-top-left-radius:5px}
+  .msg.user .bubble{background:var(--bubble-user);border:1px solid rgba(53,195,150,.24);border-top-right-radius:5px;color:#e8fbf5}
+  .msg .meta{font-size:11px;color:var(--dim2);margin-top:5px;padding:0 3px}
+  .msg.user .meta{text-align:right}
+  .answer-title{font-weight:700;font-size:14.5px;color:#f2fbf8;margin:0 0 7px}
+  .bubble p{margin:0 0 8px}
+  .bubble p:last-child{margin-bottom:0}
+  .bubble ol,.bubble ul{margin:4px 0 8px;padding-left:20px}
+  .bubble li{margin:4px 0}
+  .bubble code{background:rgba(255,255,255,.08);border-radius:4px;padding:1px 5px;font-size:12px;
+    font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#c4f2e2}
+  .bubble .tip{color:var(--warn);font-size:12.5px}
+  .retrieved{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .src-btn{
+    display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(73,198,209,.28);
+    background:rgba(73,198,209,.07);color:#a8dfe5;border-radius:99px;padding:4px 9px;font-size:11px;cursor:pointer;
+  }
+  .src-btn:hover{background:rgba(73,198,209,.14);border-color:rgba(73,198,209,.5)}
+  .retrieval-line{font-size:11px;color:var(--dim2);margin-bottom:7px;display:flex;align-items:center;gap:6px}
+  .dot{width:5px;height:5px;border-radius:50%;background:var(--accent);display:inline-block}
+
+  .composer{border-top:1px solid var(--line);padding:12px 20px 16px;background:rgba(255,255,255,.015)}
+  .chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:9px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{white-space:nowrap;border:1px solid var(--line2);background:#242b2d;border-radius:99px;padding:6px 11px;
+    font-size:12px;color:#cbd8d4;cursor:pointer}
+  .chip:hover{border-color:var(--accent-line);color:#eafbf5;background:#293a36}
+  .input-row{display:flex;gap:9px;align-items:center}
+  .input-row input{
+    flex:1;min-width:0;border:1px solid var(--line2);background:#232a2c;color:var(--text);
+    border-radius:11px;padding:11px 13px;font-size:13.5px;outline:none;
+  }
+  .input-row input:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px rgba(53,195,150,.08)}
+  .send-btn{border:1px solid rgba(53,195,150,.45);background:var(--accent);color:#0d1b16;font-weight:700;
+    border-radius:11px;padding:10px 18px;font-size:13px;cursor:pointer;white-space:nowrap}
+  .send-btn:hover{filter:brightness(1.06)}
+  .send-btn:disabled{opacity:.45;cursor:default}
+
+  /* ===== 原文弹窗 ===== */
+  .modal-mask{position:fixed;inset:0;background:rgba(4,8,8,.68);backdrop-filter:blur(3px);z-index:10;display:flex;align-items:center;justify-content:center;padding:24px}
+  .source-modal{width:min(720px, 94vw);max-height:80vh;overflow:auto;background:#1d2325;border:1px solid var(--line2);
+    border-radius:16px;padding:20px 22px;box-shadow:0 24px 80px rgba(0,0,0,.55)}
+  .source-modal .modal-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}
+  .source-modal .modal-kicker{font-size:11px;color:var(--accent);margin-bottom:5px;letter-spacing:1px}
+  .source-modal h3{margin:0;font-size:17px}
+  .source-modal .close-x{border:0;background:transparent;color:var(--dim);font-size:20px;cursor:pointer;line-height:1}
+  .source-modal .body{font-size:13.5px;line-height:1.8;color:#d8e3df;white-space:pre-wrap}
+  .source-modal .body strong{color:#f2fbf8}
+
+  @media (max-width:760px){
+    body{padding:10px;align-items:flex-start}
+    .settings-card{padding:20px 16px}
+    .settings-grid{grid-template-columns:1fr}
+    .guide-card{grid-column:auto}
+    .guide-shell{height:calc(100vh - 20px);width:100%}
+    .chapter-drawer{display:none;position:absolute;top:71px;bottom:0;left:0;z-index:5;background:#1a2022;box-shadow:10px 0 30px rgba(0,0,0,.35)}
+    .chapter-drawer.open{display:block}
+    .chat-scroll{padding:16px 14px 10px}
+    .composer{padding:10px 12px 12px}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-ghost" aria-hidden="true">
+  <div class="ghost-msg g1"></div><div class="ghost-msg g2"></div>
+  <div class="ghost-msg g3"></div><div class="ghost-msg g4"></div>
+</div>
+
+<!-- ===== 视图 1：设置页 ===== -->
+<main class="settings-wrap" id="settingsView">
+  <div class="settings-card">
+    <h1 class="settings-title">设置</h1>
+    <div class="settings-grid">
+      <button class="set-card" type="button"><span class="ico">外</span><span class="label">外观</span></button>
+      <button class="set-card" type="button"><span class="ico">提</span><span class="label">消息提醒</span></button>
+      <button class="set-card" type="button"><span class="ico">键</span><span class="label">快捷键</span></button>
+      <button class="set-card" type="button"><span class="ico">声</span><span class="label">语音</span></button>
+      <button class="set-card" type="button"><span class="ico">通</span><span class="label">通用</span></button>
+      <button class="set-card" type="button"><span class="ico">插</span><span class="label">插件管理</span></button>
+      <button class="set-card guide-card" id="openGuide" type="button">
+        <span class="ico">?</span>
+        <span class="guide-copy">
+          <strong>使用指南</strong>
+          <small>问指南 AI · 安装、QQ、语音、排错都能直接问</small>
+        </span>
+        <span class="go">›</span>
+      </button>
+    </div>
+    <div class="settings-foot"><button class="close-btn" type="button">关闭</button></div>
+  </div>
+</main>
+
+<!-- ===== 视图 2：指南助手 ===== -->
+<section class="guide-shell hidden" id="guideView">
+  <div class="guide-panel">
+    <header class="guide-head">
+      <div class="hleft">
+        <div class="guide-mark">?</div>
+        <div>
+          <h2>使用指南</h2>
+          <div class="sub">AI 指南助手 · 基于《使用指南》知识库 · 演示模式</div>
+        </div>
+      </div>
+      <div class="head-actions">
+        <button class="ghost-btn" id="chapterToggle" type="button">章节</button>
+        <button class="ghost-btn" id="backSettings" type="button">返回设置</button>
+      </div>
+    </header>
+
+    <div class="guide-body">
+      <aside class="chapter-drawer" id="chapterDrawer">
+        <div class="drawer-title">指南章节</div>
+        <div id="chapterList"></div>
+        <div class="drawer-note">点章节可以直接看原文；平时直接在上方提问，AI 会跨章节找答案。</div>
+      </aside>
+
+      <div class="chat-wrap">
+        <div class="chat-scroll" id="chatScroll">
+          <div class="welcome" id="welcomeCard">
+            <div class="badge">● 知识库已载入 · 9 个章节</div>
+            <h3>有什么操作问题，直接问我就好</h3>
+            <p>我会从《使用指南》里跨章节找相关内容，整理成能照着做的步骤，并标明出处。找不到的内容会直说，不瞎编。</p>
+            <div class="demo-note">Demo 演示：回答基于内置示例指南内容模拟，未调用真实模型。</div>
+          </div>
+        </div>
+
+        <footer class="composer">
+          <div class="chips" id="chips">
+            <button class="chip" data-q="QQ 怎么连？">QQ 怎么连？</button>
+            <button class="chip" data-q="语音开了没声音怎么办？">语音开了没声音怎么办？</button>
+            <button class="chip" data-q="怎么换模型？">怎么换模型？</button>
+            <button class="chip" data-q="初始化到一半关掉了怎么办？">初始化到一半关掉了</button>
+            <button class="chip" data-q="怎么重置数据？">怎么重置数据？</button>
+          </div>
+          <div class="input-row">
+            <input id="askInput" type="text" placeholder="输入问题，例如：QQ 发消息没回复怎么排查？" autocomplete="off">
+            <button class="send-btn" id="sendBtn" type="button">发送</button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 原文弹窗 ===== -->
+<div class="modal-mask hidden" id="sourceModalMask">
+  <div class="source-modal" role="dialog" aria-modal="true">
+    <div class="modal-top">
+      <div>
+        <div class="modal-kicker">使用指南 · 原文</div>
+        <h3 id="sourceTitle">章节标题</h3>
+      </div>
+      <button class="close-x" id="sourceClose" type="button">✕</button>
+    </div>
+    <div class="body" id="sourceBody"></div>
+  </div>
+</div>
+
+<script>
+/* ===== 演示用知识库（节选自 使用指南.md，仅用于 UI Demo） ===== */
+const KB = {
+  sections: {
+    install: {
+      title: "1. 安装与首次启动",
+      short: "一键安装包 / 源码运行 / 初始化向导",
+      body: "Windows 推荐使用 GitHub Releases 的一键安装包：内置 Python 运行时和离线依赖，安装后创建带图标的 Everstay 快捷方式，首次启动会自动打开 7 个板块的初始化向导。\n\n源码运行需 Python 3.11+，在项目根目录创建 .venv 并安装 requirements.txt；QQ 另装 requirements-qq.txt。"
+    },
+    lifecycle: {
+      title: "2. 启动、停止、更新与重置",
+      short: "日常启动、软件内更新、规则确认、重置数据",
+      body: "日常启动推荐双击 Everstay 快捷方式，全程无命令行窗口；停止可关闭聊天窗或运行 停止.bat。\n\n软件内更新在 设置 → 通用 → 软件更新：只覆盖程序文件，不覆盖个人数据；如果涉及已有规则文件变化，会先弹窗确认，可覆盖（先备份）或保留本地规则只更新其他文件。\n\n重置数据使用 重置数据.bat / reset_data.py：会先备份 zip，只清初始化和运行数据，不删源码、规则、示例。"
+    },
+    model: {
+      title: "4. 模型与配置",
+      short: "模型服务、API Key、后台辅助模型、配置速查",
+      body: "初始化时选提供方并填 Key，之后可在管理台「模型服务」修改。内置 DeepSeek、通义、Kimi、智谱、方舟、SiliconFlow、OpenAI、OpenRouter、Ollama、LM Studio、自定义 OpenAI 兼容接口等预设。\n\nKey 可放 api_brain/providers/<名字>.json 或根目录 .env（推荐通过 api_key_env 引用环境变量）。后台辅助模型可单独配置，不配则跟随主模型。大多数模型参数热更新，换人格/世界等结构性设置需重启大脑。"
+    },
+    qq: {
+      title: "5. QQ 接入",
+      short: "官方小号 QQBot 完整步骤、openid 映射、白名单、常见故障",
+      body: "QQ 是可选插件。开源包推荐「小号 · 官方 QQBot」：先到 QQ 开放平台拿到 AppID / AppSecret，复制 companion-ui/runtime/qqbot/.env.example 为 .env 填入 QQ_APPID、QQ_SECRET。\n\n在初始化或管理台填入你的 QQ 号（user.qq_id）；创建 NapCat/contacts.json 白名单，写 [{\"uid\": 你的QQ号, \"whitelist\": true}]。\n\n首次需要在 NapCat/bridge.log 找到「未知 openid=...」的完整值，写入 companion-ui/runtime/qqbot/official_openid_map.json 的 openid_map，重启 QQ 链路。\n\n启动入口：人物卡 →「QQ 链路」→「小号 · 官方」→ 启动；默认消息聚合等待 60 秒。小号桥只支持 C2C 私聊，不支持群聊。大号 NapCat 当前开源包缺桥脚本，不能开箱直接用。"
+    },
+    qq_trouble: {
+      title: "5.2 QQ 常见问题",
+      short: "没回复、openid、白名单、端口冲突怎么查",
+      body: "发消息没回复：先等聚合窗口（默认 60 秒）；看 NapCat/bridge.log 有没有「[收]」、api_brain/brain.log 有没有「[收] 新请求」；确认大脑在线。\n\n提示缺凭据：检查 .env 是否在 companion-ui/runtime/qqbot/，键名是否为 QQ_APPID / QQ_SECRET。\n提示未知 openid：把日志里的完整 openid 写进 official_openid_map.json 后重启链路。\n提示不在白名单：检查 NapCat/contacts.json 的 uid 是否等于映射后的 QQ 号。\n提示当前状态不能开 QQ：切回「线上」或「线上聊天」再启动。"
+    },
+    voice: {
+      title: "6. 语音",
+      short: "语音闸门、WSL2 + CosyVoice、TTS 服务与端口",
+      body: "语音默认关闭。软件本身只带客户端/桥，不带模型权重和参考音频；要出声需要准备兼容的 TTS HTTP 服务。\n\n设置页「语音」打开开关后，每轮由语音闸门判断是否发语音；场合不合适会硬拦截，否则按概率或模型判断放行。TTS 不可用/超时会自动降级为纯文字，不会丢消息。\n\n端口三处必须一致：brain_config.json 的 voice.tts_url、tts_config.json 的 server.port、启动环境的 AC_TTS_PORT；推荐统一用 28123。\n\n后端未就绪时，设置页会显示黄色提示；保存开启前会再次确认，暂时只会发文字。"
+    },
+    voice_trouble: {
+      title: "6.3 语音常见问题",
+      short: "永远纯文字、没声音、服务起不来怎么查",
+      body: "永远纯文字：检查 voice.enabled 是否为 true、当前场景是否被禁声规则拦截、base 是否太低。\n\n放行但没声音：检查 TTS 服务是否启动、是否还在加载；三处端口是否一致；在 brain.log 搜「[语音闸门] TTS 不可用」；输出目录必须是 companion-ui/语音缓存/。\n\n服务起不来：确认在 WSL conda 环境运行、CV_ROOT 正确、requirements-voice.txt 已安装、model_dir 存在、端口没有被占用。"
+    },
+    rules: {
+      title: "7. 角色、世界观与规则",
+      short: "换角色、改世界观、改规则与提示词",
+      body: "换角色或改世界观：优先在管理台「人格与规则」「世界观」修改，或重新运行初始化向导。角色数据在 companion-ui/人格/ 和 api_brain/personas/<角色>.json，世界观在 api_brain/world.json。改完建议重启大脑。\n\n改规则与提示词：主要修改 api_brain/rules/ 下的 风格脊柱.md、行为.md、协议.md、世界与载体.md 等。改前先备份，改完重启大脑。软件内更新涉及规则文件变化时会先询问，不会静默覆盖。"
+    },
+    reset: {
+      title: "9. 数据、备份与隐私",
+      short: "数据目录、备份、重置、更新保护",
+      body: "用户数据都保存在本机安装目录：brain_config.json、world.json、instance_lexicon.json、personas/、providers/、.env、companion-ui/{人格,记忆,他,聊天记录}/、NapCat/ 等，都已在 .gitignore，不会进入仓库或安装包。\n\n软件内更新和规则覆盖前会自动把旧文件备份到「更新备份/」；重置数据前会生成 Everstay_重置前数据备份_*.zip。"
+    }
+  },
+  chapters: [
+    ["install", "1. 安装与首次启动"],
+    ["lifecycle", "2. 启动、停止、更新与重置"],
+    ["model", "4. 模型与配置"],
+    ["qq", "5. QQ 接入"],
+    ["qq_trouble", "5.2 QQ 常见问题"],
+    ["voice", "6. 语音"],
+    ["voice_trouble", "6.3 语音常见问题"],
+    ["rules", "7. 角色、世界观与规则"],
+    ["reset", "9. 数据、备份与隐私"]
+  ],
+  answers: [
+    {
+      keywords: ["qq", "机器人", "qqbot", "连qq", "接入qq", "绑定qq"],
+      question: "QQ 怎么连？",
+      title: "QQ 接入：先走「小号 · 官方 QQBot」这条线",
+      retrieved: ["qq", "model"],
+      body: `
+        <p>开源包自带官方小号桥，按下面顺序配即可；<strong>不要先折腾大号 NapCat</strong>（当前开源包缺桥脚本）。</p>
+        <ol>
+          <li>在 QQ 开放平台创建机器人，拿到 <code>AppID</code> 和 <code>AppSecret</code>，完成上线/私聊权限配置。</li>
+          <li>确认已安装依赖；源码运行执行 <code>pip install -r requirements-qq.txt</code>（一键安装包已内置）。</li>
+          <li>复制 <code>companion-ui/runtime/qqbot/.env.example</code> 为同目录 <code>.env</code>，填入 <code>QQ_APPID</code> 与 <code>QQ_SECRET</code>。</li>
+          <li>在初始化或管理台「我的信息」填入你的 QQ 号；新建 <code>NapCat/contacts.json</code> 白名单，写入 <code>[{"uid": 你的QQ号, "whitelist": true}]</code>。</li>
+          <li>首次连接：启动小号线后给机器人发私聊，在 <code>NapCat/bridge.log</code> 找到「未知 openid=...」的完整值，填进 <code>official_openid_map.json</code> 的 <code>openid_map</code>，再重启链路。</li>
+          <li>人物卡 →「QQ 链路」→「小号 · 官方」→ 启动。发消息后等聚合窗口（默认 60 秒）再验证回复。</li>
+        </ol>
+        <p class="tip">注意：小号桥只处理 C2C 私聊，不支持群聊；启动前界面要处在「线上」或「线上聊天」状态。</p>`
+    },
+    {
+      keywords: ["没声音", "语音", "tts", "cosy", "发声", "声音"],
+      question: "语音开了没声音怎么办？",
+      title: "语音没声音：按「服务 → 端口 → 回退日志」三步查",
+      retrieved: ["voice", "voice_trouble", "lifecycle"],
+      body: `
+        <p>先确认一个前提：开源包不带语音模型，只有客户端/桥；<strong>没有启动兼容的 TTS 服务时，语音会自动回退成文字</strong>。</p>
+        <ol>
+          <li><strong>看设置页状态：</strong>「未配置或未启动」先按《使用指南》6.2 在 WSL 启动 CosyVoice + <code>tts_server.py</code>；「加载中」等模型加载完成；「端口被占」换端口。</li>
+          <li><strong>对齐三处端口：</strong><code>brain_config.json</code> 的 <code>voice.tts_url</code>、<code>tts_config.json</code> 的 <code>server.port</code>、启动环境 <code>AC_TTS_PORT</code>，推荐统一 <code>28123</code>。</li>
+          <li><strong>看日志：</strong>在 <code>api_brain/brain.log</code> 搜 <code>[语音闸门] TTS 不可用</code>；检查 <code>http://127.0.0.1:28123/status</code> 是否返回 <code>state:"ok"</code>。</li>
+          <li><strong>检查输出目录：</strong>wav 必须写到 <code>companion-ui/语音缓存/</code>，否则手机端和 QQ 语音都找不到文件。</li>
+        </ol>
+        <p class="tip">设置页在语音后端未就绪时会显示提示，保存开启前也会再次确认；开启后暂时仍只会发文字。</p>`
+    },
+    {
+      keywords: ["换模型", "模型", "api", "key", "deepseek", "gemini", "provider"],
+      question: "怎么换模型？",
+      title: "换模型：在「模型服务」里改，Key 也可以放 .env",
+      retrieved: ["model", "install"],
+      body: `
+        <p>推荐直接打开<strong>开发者管理台 → 模型服务</strong>（或初始化时选好），不需要改代码。</p>
+        <ul>
+          <li>选择内置提供方或自定义 OpenAI 兼容接口，填 <code>model</code>、<code>base_url</code>、API Key；保存后多数参数会热更新。</li>
+          <li>Key 也可以写在项目根目录 <code>.env</code>，并在 provider 里配置对应的 <code>api_key_env</code>（推荐，不会进仓库）。</li>
+          <li>记忆整理等后台任务可单独配「辅助模型」；不配就跟随主模型。</li>
+          <li>换人格、世界等结构性设置需要重启大脑；模型参数一般保存即生效。</li>
+        </ul>`
+    },
+    {
+      keywords: ["初始化", "向导", "一半", "关掉", "中断", "没配置", "重新初始化"],
+      question: "初始化到一半关掉了怎么办？",
+      title: "初始化中断：没有生成 brain_config.json，重新打开会继续进向导",
+      retrieved: ["install", "lifecycle", "reset"],
+      body: `
+        <p><code>api_brain/brain_config.json</code> 是「已初始化」的标志；中途关掉一般不会写这个文件，所以不会被当成半成品配置。</p>
+        <ol>
+          <li>重新双击桌面「Everstay」快捷方式，或运行 <code>初始化.bat</code>，会再次进入 7 个板块的初始化向导。</li>
+          <li>如果之前已经聊了一部分、预览里有内容：回到对应板块可以直接继续或手改预览；每轮都是定点小版块改写，不会整篇重写。</li>
+          <li>实在想从头来：运行 <code>重置数据.bat</code>（会先把已有数据打包备份到项目文件夹旁边）。</li>
+        </ol>
+        <p>自检：<code>Test-Path api_brain\\brain_config.json</code> 为 True 才算已初始化。</p>`
+    },
+    {
+      keywords: ["重置", "清空", "恢复初始", "重来", "备份"],
+      question: "怎么重置数据？",
+      title: "重置数据：优先用「重置数据.bat」，会先自动备份",
+      retrieved: ["lifecycle", "reset"],
+      body: `
+        <p>不要手删目录。双击 <code>重置数据.bat</code>，或执行 <code>.venv\\Scripts\\python.exe reset_data.py</code>。</p>
+        <ul>
+          <li>先停掉当前副本的进程，并把待删除数据打包到项目旁边的 <code>Everstay_重置前数据备份_YYYYMMDD_HHMMSS.zip</code>。</li>
+          <li>清除初始化/运行数据，包括角色人格、记忆、聊天记录、<code>brain_config.json</code>、<code>memories/</code>、<code>NapCat/</code> 等。</li>
+          <li><strong>不会动</strong>程序源码、<code>api_brain/rules/</code>、界面文件、示例模板和 <code>.venv/</code>。</li>
+        </ul>`
+    },
+    {
+      keywords: ["qq没回复", "没回复", "qq不回复", "qq不回", "不回复", "桥"],
+      question: "QQ 发消息没回复怎么排查？",
+      title: "QQ 没回复：先等聚合窗口，再按「桥日志 → 大脑日志 → 白名单」查",
+      retrieved: ["qq_trouble", "qq", "model"],
+      body: `
+        <ol>
+          <li>先等消息聚合窗口结束（默认 60 秒，面板可调 30~180 秒）。</li>
+          <li>看 <code>NapCat/bridge.log</code> 有没有 <code>[收] 你的QQ号: ...</code>；没有就是消息没进桥（检查凭据/白名单/openid 映射和界面状态）。</li>
+          <li>有入站但没回复：看 <code>api_brain/brain.log</code> 有没有 <code>[收] 新请求</code>，并确认大脑在线、模型服务正常。</li>
+          <li>如果是群聊不回复：正常，官方小号桥只支持 C2C 私聊。</li>
+        </ol>
+        <p class="tip">改过桥配置后要重启小号线：先 <code>stop_lane.py</code> 再 <code>start_bot_chain.py</code>，不要手改 <code>.qq_lane_state.json</code>。</p>`
+    }
+  ]
+};
+
+const $ = id => document.getElementById(id);
+const settingsView = $('settingsView'), guideView = $('guideView');
+const chatScroll = $('chatScroll'), askInput = $('askInput'), sendBtn = $('sendBtn');
+const chapterDrawer = $('chapterDrawer');
+let thinking = false;
+
+function escHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function openGuide(){
+  settingsView.classList.add('hidden');
+  guideView.classList.remove('hidden');
+  if(window.innerWidth <= 760) chapterDrawer.classList.remove('open');
+  setTimeout(() => askInput.focus(), 80);
+}
+function closeGuide(){
+  guideView.classList.add('hidden');
+  settingsView.classList.remove('hidden');
+}
+$('openGuide').addEventListener('click', openGuide);
+$('backSettings').addEventListener('click', closeGuide);
+$('chapterToggle').addEventListener('click', () => chapterDrawer.classList.toggle('open'));
+
+/* 章节列表 */
+KB.chapters.forEach(([key, label]) => {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'chapter-item';
+  btn.innerHTML = `<b>${escHtml(label)}</b><span>${escHtml(KB.sections[key].short)}</span>`;
+  btn.addEventListener('click', () => {
+    openSource(key);
+    if(window.innerWidth <= 760) chapterDrawer.classList.remove('open');
+  });
+  $('chapterList').appendChild(btn);
+});
+
+/* 原文弹窗 */
+function openSource(key){
+  const sec = KB.sections[key];
+  if(!sec) return;
+  $('sourceTitle').textContent = sec.title;
+  $('sourceBody').textContent = sec.body;
+  $('sourceModalMask').classList.remove('hidden');
+}
+$('sourceClose').addEventListener('click', () => $('sourceModalMask').classList.add('hidden'));
+$('sourceModalMask').addEventListener('click', e => {
+  if(e.target === $('sourceModalMask')) $('sourceModalMask').classList.add('hidden');
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') $('sourceModalMask').classList.add('hidden');
+});
+
+function addUserMsg(text){
+  const el = document.createElement('div');
+  el.className = 'msg user';
+  el.innerHTML = `<div class="avatar">你</div><div class="content"><div class="bubble">${escHtml(text)}</div></div>`;
+  chatScroll.appendChild(el);
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+}
+function addAiMsg(answer){
+  const el = document.createElement('div');
+  el.className = 'msg ai';
+  const srcHtml = (answer.retrieved || []).map(k => {
+    const sec = KB.sections[k]; if(!sec) return '';
+    const shortTitle = sec.title.length > 22 ? sec.title.slice(0, 22) + '…' : sec.title;
+    return `<button type="button" class="src-btn" data-src="${k}">${escHtml(shortTitle)} · 原文</button>`;
+  }).join('');
+  const retrievedNames = (answer.retrieved || []).map(k => KB.sections[k] && KB.sections[k].title).filter(Boolean).join(' · ');
+  el.innerHTML = `<div class="avatar">?</div><div class="content">
+    <div class="retrieval-line"><span class="dot"></span>检索到 ${answer.retrieved.length} 个相关章节：${escHtml(retrievedNames)}</div>
+    <div class="bubble"><div class="answer-title">${escHtml(answer.title)}</div>${answer.body}
+      ${srcHtml ? `<div class="retrieved">${srcHtml}</div>` : ''}
+    </div>
+    <div class="meta">AI 指南助手 · 演示答案（基于《使用指南》）</div>
+  </div>`;
+  el.querySelectorAll('.src-btn').forEach(b => b.addEventListener('click', () => openSource(b.dataset.src)));
+  chatScroll.appendChild(el);
+  chatScroll.scrollTop = chatScroll.scrollHeight;
+}
+function addTyping(){
+  const el = document.createElement('div');
+  el.className = 'msg ai'; el.id = 'typingMsg';
+  el.innerHTML = `<div class="avatar">?</div><div class="content"><div class="bubble">正在查阅指南并整理步骤…</div></div>`;
+  chatScroll.appendChild(el); chatScroll.scrollTop = chatScroll.scrollHeight;
+  return el;
+}
+function matchAnswer(q){
+  const s = String(q || '').toLowerCase();
+  let best = null, score = 0;
+  KB.answers.forEach(a => {
+    let sc = 0;
+    a.keywords.forEach(k => { if(s.includes(String(k).toLowerCase())) sc += k.length >= 3 ? 3 : 2; });
+    if(sc > score){ score = sc; best = a; }
+  });
+  return best;
+}
+function ask(text){
+  const q = String(text || '').trim();
+  if(!q || thinking) return;
+  thinking = true; sendBtn.disabled = true;
+  const w = $('welcomeCard'); if(w) w.style.display = 'none';
+  addUserMsg(q);
+  askInput.value = '';
+  const typing = addTyping();
+  const ans = matchAnswer(q);
+  setTimeout(() => {
+    typing.remove();
+    if(ans){
+      addAiMsg(ans);
+    } else {
+      addAiMsg({
+        title: "指南里暂时没有覆盖这个问题",
+        retrieved: ["install", "lifecycle", "qq_trouble"],
+        body: `<p>我没有在《使用指南》里找到足够相关的说明，不想瞎编步骤。你可以换个说法，或者直接点下面的章节看原文。</p><p>目前比较常被问到的是：安装与初始化、软件更新、模型配置、QQ 接入、语音、规则修改和重置数据。</p>`
+      });
+    }
+    thinking = false; sendBtn.disabled = false; askInput.focus();
+  }, 620);
+}
+sendBtn.addEventListener('click', () => ask(askInput.value));
+askInput.addEventListener('keydown', e => { if(e.key === 'Enter') ask(askInput.value); });
+document.querySelectorAll('.chip').forEach(c => c.addEventListener('click', () => ask(c.dataset.q)));
+</script>
+</body>
+</html>
