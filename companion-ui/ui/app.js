@@ -1446,9 +1446,26 @@ function _vset(id, vid, val, suffix){
   if(s) s.value = val;
   if(v) v.textContent = val + (suffix || '');
 }
+let voiceSvc = '';
+function _voiceSvcLabel(svc){
+  return ({ready:'就绪', loading:'加载中', off:'未配置或未启动', occupied:'端口被占'})[svc] || '未就绪';
+}
+function _voiceWarnText(){
+  const warn = document.getElementById('vwarn');
+  if(!warn) return;
+  const cb = document.getElementById('venabled');
+  const enabled = !!(cb && cb.checked);
+  if(voiceSvc === 'ready'){ warn.style.display = 'none'; warn.textContent = ''; return; }
+  let txt = '⚠️ 语音后端' + _voiceSvcLabel(voiceSvc) + '，现在开启也只会在需要语音时回退为文字。';
+  if(enabled) txt += ' 请先按《使用指南》语音章节配置并启动 TTS 服务。';
+  warn.textContent = txt;
+  warn.style.display = '';
+}
 function loadVoiceForm(){
   const vs = document.getElementById('vstate');
   if(vs) vs.textContent = '加载中…';
+  voiceSvc = '';
+  _voiceWarnText();
   Bridge.get_params().then(r => {
     if(!r || r.error || !r.cfg) return;
     const v = r.cfg.voice || {};
@@ -1456,16 +1473,18 @@ function loadVoiceForm(){
     _vset('vbase', 'vbasev', v.base == null ? 0.25 : v.base, '');
     _vset('vlo', 'vlov', v.clamp_lo == null ? 0.02 : v.clamp_lo, '');
     _vset('vhi', 'vhiv', v.clamp_hi == null ? 0.85 : v.clamp_hi, '');
+    _voiceWarnText();
   }).catch(_bridgeFail);
   Bridge.get_voice_state().then(r => {
     const el = document.getElementById('vstate');
     if(!el) return;
     const st = (r && r.state) || null;
-    const svcMap = { ready:'就绪', loading:'加载中', off:'未启动', occupied:'端口被占' };
-    const svc = svcMap[(r && r.svc) || ''] || '未知';
-    if(!st){ el.textContent = '今日：还没有统计 · 服务：' + svc; return; }
+    voiceSvc = (r && r.svc) || 'off';
+    const svc = _voiceSvcLabel(voiceSvc);
+    if(!st){ el.textContent = '今日：还没有统计 · 服务：' + svc; _voiceWarnText(); return; }
     const blk = (st.block_scene || 0) + (st.block_disabled || 0) + (st.roll_block || 0);
     el.textContent = '今日：候选 ' + (st.cand || 0) + ' · 放行 ' + (st.allow || 0) + ' · 拦 ' + blk + ' · 服务：' + svc;
+    _voiceWarnText();
   }).catch(_bridgeFail);
 }
 function saveVoice(){
@@ -1474,13 +1493,17 @@ function saveVoice(){
   const base = num('vbase'), lo = num('vlo'), hi = num('vhi');
   if(isNaN(base) || isNaN(lo) || isNaN(hi)){ toast('参数格式不对'); return; }
   if(hi < lo){ toast('概率上限不能小于下限'); return; }
-  const voice = { enabled: g('venabled').checked, base: base, clamp_lo: lo, clamp_hi: hi };
+  const enabled = g('venabled').checked;
+  if(enabled && voiceSvc !== 'ready'){
+    if(!window.confirm('语音后端' + _voiceSvcLabel(voiceSvc) + '，现在开启不会真的发出语音，只会回退为文字。\n\n请先按《使用指南》语音章节配置并启动 TTS 服务。\n仍要保存开启状态吗？')) return;
+  }
+  const voice = { enabled: enabled, base: base, clamp_lo: lo, clamp_hi: hi };
   const btn = g('vsave');
   btn.disabled = true; btn.textContent = '保存中…';
   Bridge.set_params({cfg: {voice: voice}}).then(r => {
     btn.disabled = false; btn.textContent = '保存并生效';
     if(!r || !r.ok){ toast('保存失败：' + escMem((r && r.error) || '未知')); return; }
-    toast('已保存，大脑热重载生效');
+    toast(enabled && voiceSvc !== 'ready' ? '已保存（语音后端未就绪，暂时只发文字）' : '已保存，大脑热重载生效');
     loadVoiceForm();
   }).catch(_bridgeFail);
 }
@@ -1496,6 +1519,8 @@ function saveVoice(){
 (function bindVoice(){
   const sv = document.getElementById('vsave');
   if(sv) sv.addEventListener('click', saveVoice);
+  const ve = document.getElementById('venabled');
+  if(ve) ve.addEventListener('change', _voiceWarnText);
 })();
 
 /* ---------- 大脑参数面板（2026-09-18 方案） ---------- */
