@@ -1256,3 +1256,35 @@ body.reduce-fx *{transition-duration:.01s !important}
   .gs-head-actions{gap:4px}
   .gs-path{max-width:100%}
 }
+
+/* ---------- 指南面板：保留顶栏拖动与窗口缩放（不再整窗遮罩） ---------- */
+#guidepanel{
+  position:absolute; top:58px; left:0; right:0; bottom:0; padding:10px 12px 12px;
+  z-index:20; align-items:stretch; justify-content:center; background:transparent;
+}
+#guidepanel.on{display:flex}
+.gd-mask{display:none}
+.gd-box{
+  flex:1; min-width:0; min-height:0; width:100%; height:auto;
+  max-width:none; max-height:none; border-radius:16px;
+  box-shadow:0 10px 30px rgba(0,0,0,.32);
+}
+@media (max-width:760px){
+  #guidepanel{padding:0}
+  .gd-box{width:100%; height:auto; max-height:none; border-radius:0; border-left:0; border-right:0; border-bottom:0}
+}
+
+/* ---------- 指南内建议问题（欢迎页常见问题 + 消息下相关追问） ---------- */
+.gd-welcome-label{font-size:var(--fs-xxsm); color:var(--dim2); letter-spacing:.03em; margin-top:14px}
+.gd-welcome-sugs{display:flex; flex-wrap:wrap; gap:7px; margin-top:7px}
+.gd-sug{
+  border:1px solid var(--line2); background:var(--panel2); color:var(--text);
+  border-radius:99px; padding:6px 11px; font:inherit; font-size:var(--fs-xsm); line-height:1.35;
+  cursor:pointer; text-align:left; max-width:100%;
+  transition:background .15s, border-color .15s, color .15s;
+}
+.gd-sug:hover{border-color:var(--accent-line); background:var(--accent-soft); color:var(--accent-text)}
+.gd-follow{display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px}
+.gd-follow-label{font-size:var(--fs-xxsm); color:var(--dim2); flex:0 0 auto; margin-right:1px}
+.gd-follow .gd-sug{padding:4px 9px; font-size:var(--fs-xxsm); background:var(--panel); border-color:var(--line); color:var(--dim)}
+.gd-follow .gd-sug:hover{border-color:var(--accent-line); background:var(--accent-soft); color:var(--accent-text)}

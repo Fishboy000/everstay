@@ -111,6 +111,35 @@ class GuideAITest(unittest.TestCase):
             ch = guide_ai.guide_chapters(guide_path=missing)
             self.assertFalse(ch.get("ok"))
 
+    def test_suggestions_are_filtered_and_bounded(self):
+        def fake_call(provider, messages, **kw):
+            return json.dumps({
+                "answer": "配置步骤见下。",
+                "sources": ["5.1"],
+                "suggestions": [
+                    "怎么绑定白名单？",
+                    "QQ 怎么连？",
+                    "怎么绑定白名单？",
+                    "",
+                    "openid 映射怎么配置？",
+                    "QQ 发消息没回复怎么排查？",
+                    "这条应该被截掉",
+                ],
+            }, ensure_ascii=False)
+
+        res = guide_ai.guide_ask("QQ 怎么连？", call_fn=fake_call)
+        self.assertTrue(res.get("ok"))
+        self.assertEqual(res["suggestions"], ["怎么绑定白名单？", "openid 映射怎么配置？", "QQ 发消息没回复怎么排查？"])
+
+    def test_suggestions_fallback_when_model_omits(self):
+        def fake_call(provider, messages, **kw):
+            return json.dumps({"answer": "先看 .env。", "sources": ["5.1"]}, ensure_ascii=False)
+
+        res = guide_ai.guide_ask("QQ 怎么连？", call_fn=fake_call)
+        self.assertTrue(res.get("ok"))
+        self.assertGreaterEqual(len(res["suggestions"]), 1)
+        self.assertTrue(any("QQ" in s or "openid" in s for s in res["suggestions"]))
+
     def test_history_is_passed_and_bounded(self):
         seen = {}
 

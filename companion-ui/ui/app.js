@@ -2206,7 +2206,6 @@ setTimeout(() => {
   const srcNext = document.getElementById('guideSrcNext');
   const srcBackChat = document.getElementById('guideSrcBackChat');
   const chapterSearch = document.getElementById('guidChapterSearch');
-  const chips = document.getElementById('guidChips');
 
   let sections = [];
   let sectionMap = {};
@@ -2316,6 +2315,14 @@ setTimeout(() => {
       <div class="gd-wbadge">本地知识库 · 《使用指南》</div>
       <div class="gd-wtitle">有操作问题，直接问我就好</div>
       <div class="gd-wdesc">我会从《使用指南》里跨章节找答案，整理成能照着做的步骤，并标明出处。指南里没写到的内容我会直说，不瞎编；也可以直接点左侧章节看原文。</div>
+      <div class="gd-welcome-label">常见问题</div>
+      <div class="gd-welcome-sugs">
+        <button class="gd-sug" type="button" data-ask="QQ 怎么连？">QQ 怎么连？</button>
+        <button class="gd-sug" type="button" data-ask="语音开了没声音怎么办？">语音开了没声音怎么办？</button>
+        <button class="gd-sug" type="button" data-ask="怎么换模型？">怎么换模型？</button>
+        <button class="gd-sug" type="button" data-ask="初始化到一半关掉了怎么办？">初始化到一半关掉了怎么办？</button>
+        <button class="gd-sug" type="button" data-ask="怎么重置数据？">怎么重置数据？</button>
+      </div>
     </div>`;
 
   function scrollBottom(){ try{ chatEl.scrollTop = chatEl.scrollHeight; }catch(_){} }
@@ -2330,6 +2337,7 @@ setTimeout(() => {
     el.innerHTML = `<div class="gd-ava">${ava}</div><div class="gd-msg-body">
       <div class="gd-bubble">${html}</div>
       ${opts.sources && opts.sources.length ? `<div class="gd-sources"></div>` : ''}
+      ${opts.suggestions && opts.suggestions.length ? `<div class="gd-follow"><span class="gd-follow-label">接着问</span></div>` : ''}
       ${opts.retry ? `<button type="button" class="gd-retry">重试</button>` : ''}
       ${role === 'user' ? '' : '<div class="gd-meta">指南助手 · 基于《使用指南》</div>'}
     </div>`;
@@ -2340,6 +2348,19 @@ setTimeout(() => {
         b.type = 'button'; b.className = 'gd-src';
         b.textContent = '原文：' + (s.title || s.id || '章节');
         b.addEventListener('click', () => showSource(s.id));
+        box.appendChild(b);
+      });
+    }
+    if(opts.suggestions && opts.suggestions.length){
+      const box = el.querySelector('.gd-follow');
+      opts.suggestions.forEach(q => {
+        const s = String(q || '').trim();
+        if(!s) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'gd-sug gd-follow-btn';
+        b.dataset.ask = s;
+        b.textContent = s;
+        b.title = s;
         box.appendChild(b);
       });
     }
@@ -2531,7 +2552,10 @@ setTimeout(() => {
     Promise.resolve(Bridge.guide_ask(q, histToSend)).then(res => {
       removeTyping();
       if(res && res.ok){
-        addMsg('assistant', gdMd(res.answer || ''), {sources: res.sources || []});
+        addMsg('assistant', gdMd(res.answer || ''), {
+          sources: res.sources || [],
+          suggestions: Array.isArray(res.suggestions) ? res.suggestions : [],
+        });
         history.push({role: 'user', content: q});
         history.push({role: 'assistant', content: String(res.answer || '')});
         if(history.length > 12) history = history.slice(-12);
@@ -2591,10 +2615,12 @@ setTimeout(() => {
   });
   sendBtn.addEventListener('click', () => { const v = input.value; input.value = ''; askGuide(v); });
   input.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); const v = input.value; input.value = ''; askGuide(v); } });
-  chips.addEventListener('click', e => {
-    const b = e.target.closest('.gd-chip');
-    if(b) askGuide(b.dataset.q || b.textContent);
-
+  chatEl.addEventListener('click', e => {
+    const b = e.target.closest('[data-ask]');
+    if(!b) return;
+    e.preventDefault();
+    const q = b.dataset.ask || b.textContent || '';
+    if(q.trim()) askGuide(q);
   });
   document.addEventListener('keydown', e => {
     if(e.key !== 'Escape') return;
