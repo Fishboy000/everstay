@@ -3,43 +3,97 @@
 #qqmask.on{opacity:1; visibility:visible}
 #qqpool{
   position:fixed; z-index:45; top:50%; left:50%; transform:translate(-50%,-50%);
-  width:min(440px, calc(100vw - 48px)); max-height:min(80vh, 720px);
-  display:none; flex-direction:column; overflow-y:auto;
-  background:var(--panel); border:1px solid var(--line); border-radius:14px;
-  box-shadow:0 18px 60px rgba(0,0,0,.45); padding:16px 18px;
+  width:min(460px, calc(100vw - 48px)); max-height:min(84vh, 720px);
+  display:none; flex-direction:column; overflow:hidden;
+  background:var(--panel); border:1px solid var(--line2); border-radius:16px;
+  box-shadow:0 22px 60px rgba(0,0,0,.48); color:var(--text);
 }
 #qqpool.on{display:flex}
-#qqpool .mp-head{display:flex; align-items:center; gap:10px; margin-bottom:8px}
-#qqpool .mp-title{flex:1; font-family:var(--font-title); font-weight:600; font-size:var(--fs-body)}
-#qqpool .mp-head .hc-close{position:static; background:var(--raise); color:var(--dim);
-  width:26px; height:26px; border:1px solid var(--line); border-radius:8px; cursor:pointer}
-#qqpool .mp-head .hc-close:hover{color:var(--text); background:var(--hover)}
-#qqpool .pp-status{font-size:var(--fs-sm); color:var(--dim); padding:4px 2px 8px}
-#qqpool .pp-live{display:inline-block; width:7px; height:7px; border-radius:50%;
-  background:var(--accent2); margin-right:4px}
-#qqpool .pp-stale{color:#ffb454}
-#qqpool .qq-top{display:flex; align-items:baseline; gap:8px; font-size:var(--fs-sm);
-  padding:10px 12px; margin:2px 0 10px; background:var(--raise);
-  border:1px solid var(--line); border-radius:10px}
-#qqpool .qq-k{color:var(--dim2); font-size:var(--fs-xsm)}
-#qqpool .qq-v{color:var(--text); font-size:var(--fs-sm)}
-#qqpool .qq-live{color:var(--accent2); font-weight:600}
-#qqpool .qq-item{display:flex; justify-content:space-between; align-items:center;
-  padding:5px 2px; font-size:var(--fs-sm); color:var(--dim)}
-#qqpool .qq-item .qq-v{color:var(--text); font-variant-numeric:tabular-nums}
-#qqpool .qq-dot{display:inline-block; width:8px; height:8px; border-radius:50%;
-  background:var(--dim2); margin-right:4px; vertical-align:middle}
-#qqpool .qq-dot.on{background:var(--accent2)}
-#qqpool .qq-mode{font-size:var(--fs-xsm); color:var(--dim); padding:6px 2px 2px}
-#qqpool .qq-warn{font-size:var(--fs-xsm); color:#ff6b6b; background:rgba(255,80,80,.08);
-  border:1px solid rgba(255,80,80,.3); border-radius:8px; padding:7px 10px; margin:6px 0}
-#qqpool .mp-foot{display:flex; align-items:center; gap:8px; margin-top:12px; flex-wrap:wrap}
-#qqpool .mp-foot .sp{flex:1}
-#qqpool .sbtn{font:inherit; font-size:var(--fs-xsm); padding:7px 14px; border-radius:9px;
-  border:1px solid var(--line); background:var(--raise); color:var(--text); cursor:pointer}
-#qqpool .sbtn:hover{background:var(--hover); color:var(--text)}
-#qqpool .sbtn:disabled{opacity:.5; cursor:not-allowed}
-#qqpool .qq-note{font-size:var(--fs-xxsm); color:#ffb454; padding:8px 2px 0}
+#qqpool .mp-head{display:flex; align-items:center; gap:8px; padding:13px 14px 11px; border-bottom:1px solid var(--line)}
+#qqpool .mp-title{flex:1; min-width:0; font-family:var(--font-title); font-weight:600; font-size:calc(var(--fs-tname) + 1px); letter-spacing:.02em}
+#qqpool .qq-icon-btn{
+  width:29px; height:29px; flex:0 0 29px; border:0; border-radius:8px; background:transparent;
+  color:var(--dim); display:inline-flex; align-items:center; justify-content:center; cursor:pointer;
+  font-size:13px; line-height:1; transition:background .15s, color .15s;
+}
+#qqpool .qq-icon-btn:hover{background:var(--raise); color:var(--text)}
+#qqpool .qq-icon-btn svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round}
+#qqpool .qq-body{flex:1; min-height:0; overflow-y:auto; padding:12px 16px 14px}
+#qqpool .qq-body::-webkit-scrollbar{width:9px}
+#qqpool .qq-body::-webkit-scrollbar-thumb{background:var(--line2); border-radius:8px; border:2px solid transparent; background-clip:content-box}
+
+/* 顶部状态行 */
+#qqpool .qq-status{display:flex; align-items:center; gap:7px; font-size:var(--fs-xsm); color:var(--dim); padding:0 2px 12px; line-height:1.5}
+#qqpool .qq-status .qq-state-dot{width:7px; height:7px; flex:0 0 7px; border-radius:50%; background:var(--dim2)}
+#qqpool .qq-status .qq-state-dot.on{background:var(--accent); box-shadow:0 0 8px color-mix(in srgb,var(--accent) 55%,transparent)}
+#qqpool .qq-status .qq-state-text{color:var(--text); font-size:var(--fs-sm)}
+#qqpool .qq-status .qq-state-side{margin-left:auto; font-size:var(--fs-xxsm); color:var(--dim2); white-space:nowrap}
+#qqpool .qq-status .pp-live{display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--accent); margin-right:4px}
+#qqpool .pp-stale{color:#c98a1e}
+:root[data-theme="dark"] #qqpool .pp-stale{color:#ffb454}
+
+/* 双入口分段控件：.on = 正在查看；.live = 该线真在跑 */
+#qqpool .qq-lane{display:grid; grid-template-columns:1fr 1fr; gap:3px; padding:3px; margin-bottom:6px;
+  background:var(--panel2); border:1px solid var(--line); border-radius:10px}
+#qqpool .qq-lane-tab{font:inherit; font-size:var(--fs-xsm); padding:7px 8px; border:0; border-radius:7px;
+  background:transparent; color:var(--dim); cursor:pointer; transition:background .15s, color .15s, box-shadow .15s}
+#qqpool .qq-lane-tab:hover{color:var(--text)}
+#qqpool .qq-lane-tab.on{background:var(--panel); color:var(--text); font-weight:600;
+  box-shadow:0 1px 4px rgba(0,0,0,.14)}
+#qqpool .qq-lane-tab.live::after{content:""; display:inline-block; width:6px; height:6px; border-radius:50%;
+  background:var(--accent); margin-left:6px; vertical-align:middle}
+#qqpool .qq-lane-note{font-size:var(--fs-xxsm); color:var(--dim2); line-height:1.5; padding:0 2px 9px; margin-top:-2px}
+#qqpool .qq-lane-note:empty{display:none}
+
+/* 消息聚合等待 */
+#qqpool .qq-agg{padding:0 0 11px; border-bottom:1px solid var(--line); margin-bottom:11px}
+#qqpool .qq-agg-head{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:0 2px}
+#qqpool .qq-k{color:var(--dim); font-size:var(--fs-xsm); display:inline-flex; align-items:center; gap:5px}
+#qqpool .qq-info{width:15px; height:15px; flex:0 0 15px; border-radius:50%; border:1px solid var(--line2);
+  background:transparent; color:var(--dim2); font-size:10px; line-height:13px; text-align:center; padding:0;
+  position:relative; cursor:default}
+#qqpool .qq-info:hover{color:var(--accent-text); border-color:var(--accent-line)}
+#qqpool .qq-info::after{
+  content:attr(data-tip); position:absolute; z-index:20; left:-8px; bottom:calc(100% + 7px);
+  width:max-content; max-width:230px; padding:6px 8px; border-radius:8px; background:var(--raise); color:var(--text);
+  border:1px solid var(--line2); font-size:11px; line-height:1.5; text-align:left; white-space:normal;
+  opacity:0; visibility:hidden; pointer-events:none; box-shadow:0 8px 24px rgba(0,0,0,.28);
+  transform:translateY(3px); transition:opacity .12s, transform .12s;
+}
+#qqpool .qq-info:hover::after,#qqpool .qq-info:focus-visible::after{opacity:1; visibility:visible; transform:none}
+#qqpool .qq-agg select{font:inherit; font-size:var(--fs-xsm); color:var(--text); background:var(--panel2);
+  border:1px solid var(--line2); border-radius:8px; padding:5px 8px; outline:none; min-width:86px; cursor:pointer}
+#qqpool .qq-agg select:focus{border-color:var(--accent-btn-line); box-shadow:0 0 0 3px var(--accent-soft)}
+#qqpool .qq-agg select option{background:var(--panel); color:var(--text)}
+
+/* 状态列表 */
+#qqpool .qq-page{display:flex; flex-direction:column}
+#qqpool .qq-list{border:1px solid var(--line); border-radius:12px; overflow:hidden;
+  background:color-mix(in srgb,var(--panel2) 54%,transparent); margin-bottom:8px}
+#qqpool .qq-item{display:flex; justify-content:space-between; align-items:center; gap:10px;
+  padding:9px 12px; min-height:38px; font-size:var(--fs-xsm); color:var(--dim)}
+#qqpool .qq-item + .qq-item{border-top:1px solid var(--line)}
+#qqpool .qq-item .qq-k{display:inline; color:var(--dim); font-size:var(--fs-xsm)}
+#qqpool .qq-v{color:var(--text); font-size:var(--fs-xsm); font-variant-numeric:tabular-nums; display:inline-flex; align-items:center; gap:5px; min-width:0}
+#qqpool .qq-v.is-on{color:var(--accent-text-deep)}
+:root:not([data-theme="light"]) #qqpool .qq-v.is-on{color:var(--accent-text)}
+#qqpool .qq-live{color:var(--accent-text-deep)}
+:root:not([data-theme="light"]) #qqpool .qq-live{color:var(--accent2)}
+#qqpool .qq-dot{display:inline-block; width:5px; height:5px; flex:0 0 5px; border-radius:50%;
+  background:var(--dim2)}
+#qqpool .qq-dot.on{background:var(--accent)}
+#qqpool .qq-mode{font-size:var(--fs-xxsm); color:var(--dim2); padding:0 2px 2px; line-height:1.5}
+#qqpool .qq-warn{display:flex; align-items:flex-start; gap:7px; font-size:var(--fs-xxsm); line-height:1.55;
+  color:color-mix(in srgb,#d9534f 72%,var(--text));
+  background:color-mix(in srgb,#d9534f 8%,transparent);
+  border:1px solid color-mix(in srgb,#d9534f 30%,transparent);
+  border-radius:10px; padding:8px 10px; margin:8px 0 0}
+#qqpool .qq-warn::before{content:"!"; flex:0 0 15px; width:15px; height:15px; border-radius:50%;
+  display:inline-flex; align-items:center; justify-content:center; font-size:10px; font-weight:700;
+  background:color-mix(in srgb,#d9534f 16%,transparent); color:inherit; margin-top:1px}
+#qqpool .qq-hint{font-size:var(--fs-xxsm); color:var(--dim2); line-height:1.55; padding:8px 2px 0}
+#qqpool .qq-page code{font-family:var(--font-mono, monospace); font-size:var(--fs-xxsm);
+  background:var(--raise); border:1px solid var(--line); border-radius:4px; padding:0 3px}
 
 /* 二维码：面板内实时二维码（白底，暗色主题下才扫得出来） */
 #qqpool .qq-qr{display:flex; flex-direction:column; align-items:center; gap:6px; margin:10px 0 4px}
@@ -49,33 +103,22 @@
 #qqpool .qq-qr-hint{font-size:var(--fs-xxsm); color:var(--dim); line-height:1.5; text-align:center}
 #qqpool .qq-qr-empty{color:#888; font-size:var(--fs-xsm); line-height:1.5}
 
-/* 双入口 tab（2026-10-17 · QQ链路双入口 S6）
-   .on  = 用户当前在看这一页（高亮）
-   .live = 这一条线真在跑（右侧小圆点）—— 两者可以不同，别合并成一个类 */
-#qqpool .qq-lane{display:flex; gap:6px; padding:2px 0 6px}
-#qqpool .qq-lane-tab{flex:1; font:inherit; font-size:var(--fs-xsm); padding:8px 6px;
-  border-radius:9px; border:1px solid var(--line); background:var(--raise);
-  color:var(--dim); cursor:pointer; transition:background .15s, color .15s, border-color .15s}
-#qqpool .qq-lane-tab:hover{background:var(--hover); color:var(--text)}
-#qqpool .qq-lane-tab.on{background:var(--accent); color:#fff; border-color:var(--accent)}
-#qqpool .qq-lane-tab.live::after{content:""; display:inline-block; width:6px; height:6px;
-  border-radius:50%; background:var(--accent2); margin-left:6px; vertical-align:middle}
-#qqpool .qq-lane-tab.on.live::after{background:#fff}
-#qqpool .qq-lane-note{font-size:var(--fs-xxsm); color:var(--dim); padding:0 2px 10px;
-  border-bottom:1px solid var(--line); margin-bottom:8px}
-#qqpool .qq-page{display:flex; flex-direction:column}
-#qqpool .qq-page code{font-family:var(--font-mono, monospace); font-size:var(--fs-xxsm);
-  background:var(--raise); border:1px solid var(--line); border-radius:4px; padding:0 3px}
-
-/* 消息聚合等待档位（2026-12-26）：两条线共用；选中态沿用主题色相（淡染底 + accent 描边，字保持 --text） */
-#qqpool .qq-agg{padding:2px 0 10px; border-bottom:1px solid var(--line); margin-bottom:8px}
-#qqpool .qq-agg-head{display:flex; align-items:baseline; justify-content:space-between; padding:0 2px 6px}
-#qqpool .qq-agg-cur{font-size:var(--fs-xsm); color:var(--text); font-variant-numeric:tabular-nums}
-#qqpool .qq-agg-btns{display:flex; gap:6px; flex-wrap:wrap}
-#qqpool .qq-agg-btn{flex:1 1 auto; min-width:56px; font:inherit; font-size:var(--fs-xsm); padding:6px 4px;
-  border-radius:8px; border:1px solid var(--line); background:var(--raise); color:var(--dim);
-  cursor:pointer; transition:background .15s, color .15s, border-color .15s}
-#qqpool .qq-agg-btn:hover{background:var(--hover); color:var(--text)}
-#qqpool .qq-agg-btn.on{background:color-mix(in srgb, var(--accent) 16%, transparent);
-  border-color:var(--accent); color:var(--text)}
-#qqpool .qq-agg-hint{font-size:var(--fs-xxsm); color:var(--dim2); padding:6px 2px 0; line-height:1.5}
+/* 底部操作：左侧文字入口，右侧唯一主操作 */
+#qqpool .mp-foot{display:flex; align-items:center; gap:8px; padding:10px 14px; border-top:1px solid var(--line);
+  background:color-mix(in srgb,var(--panel2) 34%,transparent); flex-wrap:wrap}
+#qqpool .mp-foot .sp{flex:1}
+#qqpool .qq-link-btn{font:inherit; font-size:var(--fs-xsm); border:0; background:transparent; color:var(--dim);
+  padding:5px 2px; border-radius:8px; cursor:pointer}
+#qqpool .qq-link-btn:hover{color:var(--accent-text-deep)}
+:root:not([data-theme="light"]) #qqpool .qq-link-btn:hover{color:var(--accent-text)}
+#qqpool .qq-main-btn{font:inherit; font-size:var(--fs-xsm); font-weight:600; min-height:34px; padding:7px 15px;
+  border-radius:9px; border:1px solid transparent; color:#fff; cursor:pointer;
+  background:linear-gradient(140deg,var(--accent-fill),var(--accent-fill2));
+  box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 26%,transparent);
+  transition:filter .15s, opacity .15s}
+#qqpool .qq-main-btn:hover{filter:brightness(1.07)}
+#qqpool .qq-main-btn:disabled{opacity:.45; cursor:not-allowed; filter:none}
+#qqpool .qq-main-btn.stop{background:color-mix(in srgb,#d9534f 12%,var(--panel2));
+  border-color:color-mix(in srgb,#d9534f 34%,var(--line2));
+  color:color-mix(in srgb,#d9534f 82%,var(--text)); box-shadow:none}
+#qqpool .qq-main-btn.stop:hover{filter:none; background:color-mix(in srgb,#d9534f 18%,var(--panel2))}

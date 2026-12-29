@@ -55,7 +55,7 @@ function setQqLane(lane){
   /* 大号子页才谈二维码；切到小号时把码收起来（不然停在半屏白块） */
   if(qqLane === 'bot'){ const w = document.getElementById('qqqr'); if(w) w.style.display = 'none'; }
   const sb = document.getElementById('qqstart');
-  if(sb) sb.textContent = (qqLane === 'bot' ? '启动小号（官方）' : '启动大号（NapCat）');
+  if(sb) sb.textContent = (qqLane === 'bot' ? '启动小号（官方 QQBot）' : '启动大号（NapCat）');
 }
 function closeQq(){
   qqpool.classList.remove('on'); qqmask.classList.remove('on');
@@ -119,13 +119,22 @@ function renderQq(s){
   const set = (id, txt, on) => {
     const el = document.getElementById(id);
     if(!el) return;
+    el.classList.toggle('is-on', !!on);
     el.innerHTML = (on ? '<span class="qq-dot on"></span>' : '<span class="qq-dot"></span>') + escMem(txt);
   };
+  /* ---- 顶部状态行：真在跑哪条线 ---- */
+  const active = (s.lane === 'napcat' || s.lane === 'bot') ? s.lane : null;
+  const running = !!(s.bridge || s.nap || s.qq);
+  const laneLabel = {napcat: '大号 · NapCat', bot: '小号 · 官方 QQBot'};
   const st = document.getElementById('qqstatus');
-  if(st) st.innerHTML = 'QQ 链路状态（每 5 秒刷新）';
+  if(st){
+    const label = s.lane_label || (active ? laneLabel[active] : '') || (running ? '线路未知' : 'QQ 链路');
+    st.innerHTML = '<span class="qq-state-dot' + (running ? ' on' : '') + '"></span>' +
+      '<span class="qq-state-text">' + (running ? '运行中 · ' : '未运行 · ') + escMem(label) + '</span>' +
+      (running ? '<span class="qq-state-side">端口 3002</span>' : '');
+  }
 
   /* ---- 双入口公共头：state 真值 → tab 高亮 + 说明文案 ---- */
-  const active = (s.lane === 'napcat' || s.lane === 'bot') ? s.lane : null;
   ['napcat','bot'].forEach(k => {
     const b = document.getElementById('qlanebtn-' + k);
     if(!b) return;
@@ -134,24 +143,28 @@ function renderQq(s){
   });
   const ln = document.getElementById('qlanenote');
   if(ln){
-    if(active) ln.innerHTML = '当前运行：<b>' + escMem(s.lane_label || active) + '</b>（state.active=' + escMem(active) + '）';
-    else if(s.bridge) ln.innerHTML = '<span class="pp-stale">桥在跑但 state 缺失/非法 ⇒ 无法判断是哪条线，请刷新或跑一次启停器</span>';
-    else ln.innerHTML = '当前没有线在跑 —— 选一个入口点「启动」即可';
+    if(!active && s.bridge) ln.textContent = '桥在跑，但没读到有效的线路标记；请刷新或重新启停一次。';
+    else ln.textContent = '';
   }
 
-  /* ---- 消息聚合等待档位（2026-12-26）：两条线共用；s.agg_window 来自 qq_status ---- */
+  /* ---- 消息聚合等待（两条线共用）：下拉选择，s.agg_window 来自 qq_status ---- */
   const aggCur = Number(s.agg_window);
-  const aggCurEl = document.getElementById('qqaggcur');
-  if(aggCurEl) aggCurEl.textContent = (aggCur > 0 ? aggCur + ' 秒' : '默认');
-  document.querySelectorAll('#qqaggbtns .qq-agg-btn').forEach(b => {
-    b.classList.toggle('on', Number(b.dataset.sec) === aggCur);
-  });
-
+  const aggSel = document.getElementById('qqaggselect');
+  if(aggSel){
+    if(aggCur > 0){
+      if(!Array.from(aggSel.options).some(o => Number(o.value) === aggCur)){
+        const opt = document.createElement('option');
+        opt.value = String(aggCur); opt.textContent = aggCur + ' 秒';
+        aggSel.appendChild(opt);
+      }
+      aggSel.value = String(aggCur);
+    }
+    aggSel.disabled = false;
+  }
 
   /* ---- 子页 1：大号 NapCat ---- */
   const t = document.getElementById('qqtarget');
-  if(t) t.innerHTML = (s.target === 'QQ 链' ? '<b class="qq-live">QQ 链 ✓</b>' : '<b>本机窗口</b>') +
-      '（她主动找你时消息投给谁）';
+  if(t) t.innerHTML = (s.target === 'QQ 链' ? '<b class="qq-live">QQ 链 ✓</b>' : '<b>本机窗口</b>');
   set('qqproc', s.qq ? '运行中' : '未运行', !!s.qq);
   set('qqnap', s.nap ? '运行中' : '未运行', !!s.nap);
   /* bridge 进程在跑 ≠ 已登录（它起手就写锁、连不上 3002 只无限重连）⇒ 只有 3002 在听才算「已连接」 */
@@ -163,20 +176,19 @@ function renderQq(s){
   if(m) m.textContent = '当前模式：' + (s.mode || 'online');
   const _qqBlocked = (s.qq_blocked != null) ? !!s.qq_blocked : !!s.in_sim;
   const _blockReason = s.block_reason || (s.world_mode === 'one'
-    ? '线下见面时不能开 QQ：QQ 消息会按「线上聊天」处理，角色会以为你们不在一处，和面对面的场景对不上（会穿帮）。请先在界面切回「线上」再启动 QQ。'
-    : '在穿越线/那边时不能开 QQ：QQ 消息会按线上状态处理，角色会以为你不在身边，和当前场景对不上（会穿帮）。请先在界面回到「这边」再启动 QQ。');
+    ? '线下见面时不能开 QQ：QQ 消息会按「线上聊天」处理，角色会以为你们不在一处，和面对面的场景对不上。请先在界面切回「线上」再启动 QQ。'
+    : '在穿越线/那边时不能开 QQ：QQ 消息会按线上状态处理，角色会以为你不在身边，和当前场景对不上。请先在界面回到「这边」再启动 QQ。');
   const w = document.getElementById('qqwarn');
-  if(w){ w.style.display = _qqBlocked ? '' : 'none'; if(_qqBlocked) w.textContent = '⚠️ ' + _blockReason; }
+  if(w){ w.style.display = _qqBlocked ? '' : 'none'; if(_qqBlocked) w.textContent = _blockReason; }
 
   /* ---- 子页 2：小号 官方 API ----
      ⚠️ 语义差异（后端 qq_status 注释同款）：大号 3002 = OneBot WS，登录后才听；
         小号 3002 = 官方桥自己起的空 listener ⇒ **在听 ≠ 已连上官方**，别拿 nap_logged 说「已连接」。 */
   const bt = document.getElementById('qqbtarget');
-  if(bt) bt.innerHTML = (s.target === 'QQ 链' ? '<b class="qq-live">QQ 链 ✓</b>' : '<b>本机窗口</b>') +
-      '（她主动找你时消息投给谁）';
+  if(bt) bt.innerHTML = (s.target === 'QQ 链' ? '<b class="qq-live">QQ 链 ✓</b>' : '<b>本机窗口</b>');
   set('qqbbridge', s.bridge ? '进程在跑' : '未运行', !!s.bridge);
   set('qqbconn', active === 'bot'
-      ? (s.bridge ? '桥在跑（看 bridge.log 确认已连官方）' : '未连接')
+      ? (s.bridge ? '桥在跑（未确认连接）' : '未连接')
       : '未启用（当前不是小号线）',
       active === 'bot' && !!s.bridge);
   set('qqbwatchdog', s.watchdog ? '运行中' : '未运行', !!s.watchdog);
@@ -184,7 +196,7 @@ function renderQq(s){
   const bm = document.getElementById('qqbmode');
   if(bm) bm.textContent = '当前模式：' + (s.mode || 'online');
   const bw = document.getElementById('qqbwarn');
-  if(bw){ bw.style.display = _qqBlocked ? '' : 'none'; if(_qqBlocked) bw.textContent = '⚠️ ' + _blockReason; }
+  if(bw){ bw.style.display = _qqBlocked ? '' : 'none'; if(_qqBlocked) bw.textContent = _blockReason; }
 
   /* 没码时说明为什么（消除「没码=坏了」的歧义）；出码轮询进行中提示归 refreshQr 管，不抢 */
   const qr = document.getElementById('qqqr');
@@ -196,10 +208,18 @@ function renderQq(s){
       else if(qb) qb.style.display = '';
     }
   }
-  const stb = document.getElementById('qqstart');
-  if(stb){
-    if(_qqBlocked){ stb.disabled = true; stb.title = _blockReason; }
-    else { stb.disabled = qqBusy; stb.title = ''; }
+
+  /* ---- 底部唯一主操作：运行时显示停止，未运行时显示启动 ---- */
+  const startBtn = document.getElementById('qqstart');
+  const stopBtn = document.getElementById('qqstop');
+  if(startBtn){
+    startBtn.style.display = running ? 'none' : '';
+    if(_qqBlocked){ startBtn.disabled = true; startBtn.title = _blockReason; }
+    else { startBtn.disabled = qqBusy; startBtn.title = ''; }
+  }
+  if(stopBtn){
+    stopBtn.style.display = running ? '' : 'none';
+    stopBtn.disabled = qqBusy;
   }
 }
 function bindQq(){
@@ -220,16 +240,17 @@ function bindQq(){
     const b = document.getElementById('qlanebtn-' + k);
     if(b) b.addEventListener('click', () => setQqLane(k));
   });
-  /* 消息聚合等待档位（2026-12-26）：点选 → qq_set_agg 写 brain_config.json，桥热读即生效 */
-  document.querySelectorAll('#qqaggbtns .qq-agg-btn').forEach(b => {
-    b.addEventListener('click', () => {
-      if(!Bridge.qq_set_agg) return;
-      const sec = Number(b.dataset.sec);
-      Bridge.qq_set_agg(sec).then(r => {
-        if(r && r.ok) refreshQq();
-        else alert((r && r.error) || '保存失败');
-      }).catch(_bridgeFail);
-    });
+  /* 消息聚合等待：下拉选择 → qq_set_agg 写 brain_config.json，桥热读即生效 */
+  const aggSel = document.getElementById('qqaggselect');
+  if(aggSel) aggSel.addEventListener('change', () => {
+    if(!Bridge.qq_set_agg) return;
+    const sec = Number(aggSel.value);
+    aggSel.disabled = true;
+    Bridge.qq_set_agg(sec).then(r => {
+      aggSel.disabled = false;
+      if(r && r.ok) refreshQq();
+      else alert((r && r.error) || '保存失败');
+    }).catch(e => { aggSel.disabled = false; _bridgeFail(e); });
   });
 
   document.getElementById('qqstart').addEventListener('click', () => {
@@ -244,20 +265,22 @@ function bindQq(){
     if(st) st.innerHTML = '<span class="pp-live"></span>启动中…（' + (bot ? '小号 约 10 秒' : '大号 约 35 秒') + '）';
     Bridge.qq_start(qqLane).then(r => {
       qqBusy = false;
-      if(r && r.ok){ setTimeout(refreshQq, 5000); if(!bot) startQrPoll(); }
+      if(r && r.ok){ setTimeout(refreshQq, 1200); setTimeout(refreshQq, 5000); if(!bot) startQrPoll(); }
       else { refreshQq(); alert((r && r.error) || '启动失败'); }
-    }).catch(_bridgeFail);
+    }).catch(e => { qqBusy = false; refreshQq(); _bridgeFail(e); });
   });
   document.getElementById('qqstop').addEventListener('click', () => {
     if(!confirm('确定停止 QQ 链路？（两条线一起停）')) return;
     qqBusy = true;
+    const stopBtn = document.getElementById('qqstop');
+    if(stopBtn) stopBtn.disabled = true;
     const st = document.getElementById('qqstatus');
     if(st) st.innerHTML = '<span class="pp-live"></span>停止中…';
     Bridge.qq_stop().then(r => {
       qqBusy = false;
-      if(r && r.ok){ setTimeout(refreshQq, 3000); }
+      if(r && r.ok){ setTimeout(refreshQq, 1000); setTimeout(refreshQq, 3500); }
       else { refreshQq(); alert((r && r.error) || '停止失败'); }
-    }).catch(_bridgeFail);
+    }).catch(e => { qqBusy = false; refreshQq(); _bridgeFail(e); });
   });
   const qa = document.getElementById('qqadmin');
   if(qa) qa.addEventListener('click', () => {

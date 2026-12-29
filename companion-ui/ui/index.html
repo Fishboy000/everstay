@@ -45,7 +45,13 @@
     </header>
 
     <div id="setpanel">
-      <div class="stitle" id="settitle">设置</div>
+      <div class="stitle-row">
+        <button class="stitle-btn" id="sback" type="button" style="display:none" title="返回设置" aria-label="返回设置">
+          <svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <div class="stitle" id="settitle">设置</div>
+        <button class="stitle-btn" id="sclose2" type="button" title="关闭" aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </div>
       <div id="setnav">
         <button class="snav" data-page="appearance">外观 <span class="arr">›</span></button>
         <button class="snav" data-page="notify">消息提醒 <span class="arr">›</span></button>
@@ -107,19 +113,57 @@
         <div class="shint">不限时：不倒计时，消息先攒着，按 Ctrl+Enter 或「立即发送」一次性发出</div>
       </div>
       <div class="setpage" id="page-general">
-        <div class="ssec">启动</div>
-        <label class="srow"><input type="checkbox" id="nastart"> 开机自动启动（最小形态）</label>
-        <div class="shint" id="ahint"></div>
-        <div class="ssec" style="margin-top:14px">日志</div>
-        <div class="srow"><button class="sbtn" id="blog" title="用记事本打开 sim_web.log">打开运行日志</button></div>
-        <div class="ssec" style="margin-top:14px">视觉效果</div>
-        <label class="srow"><input type="checkbox" id="nofx"> 减弱视觉效果（关闭毛玻璃 / 噪点 / 背景光斑）</label>
-        <div class="shint">低配电脑或远程桌面下更流畅；不影响深/浅色与主题色。</div>
-        <div class="ssec" id="upsec" style="margin-top:14px">更新</div>
-        <div class="shint" id="upver">当前版本 —</div>
-        <div class="srow"><button class="sbtn" id="upcheck" title="从 GitHub 仓库检查新版本">检查更新</button></div>
-        <div class="srow"><button class="sbtn primary" id="upapply" style="display:none" title="下载最新代码并覆盖程序文件（不动数据）">立即更新</button></div>
-        <div class="shint" id="upstatus"></div>
+        <div class="sp-group">
+          <div class="sp-group-label">启动</div>
+          <div class="sp-card">
+            <div class="sp-row" id="nastartrow">
+              <div class="sp-main">
+                <div class="sp-label">开机自动启动
+                  <button class="sp-info" type="button" data-tip="启动后在后台保持运行，不主动弹出窗口" aria-label="说明">i</button>
+                </div>
+              </div>
+              <div class="sp-controls">
+                <label class="sp-switch"><input type="checkbox" id="nastart" aria-label="开机自动启动"><span class="track"></span></label>
+              </div>
+            </div>
+            <div class="sp-hint" id="ahint"></div>
+          </div>
+        </div>
+        <div class="sp-group">
+          <div class="sp-group-label">显示与性能</div>
+          <div class="sp-card">
+            <div class="sp-row">
+              <div class="sp-main">
+                <div class="sp-label">减弱视觉效果
+                  <button class="sp-info" type="button" data-tip="关闭毛玻璃、噪点和背景光斑；低配电脑或远程桌面下更流畅" aria-label="说明">i</button>
+                </div>
+              </div>
+              <div class="sp-controls">
+                <label class="sp-switch"><input type="checkbox" id="nofx" aria-label="减弱视觉效果"><span class="track"></span></label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="sp-group">
+          <div class="sp-group-label">维护</div>
+          <div class="sp-card">
+            <div class="sp-row">
+              <div class="sp-main"><div class="sp-label">运行日志</div></div>
+              <div class="sp-controls">
+                <button class="sp-action" id="blog" type="button" title="用记事本打开运行日志">打开 <span class="chev">›</span></button>
+              </div>
+            </div>
+            <div class="sp-row" id="uprow">
+              <div class="sp-main"><div class="sp-label">版本更新</div></div>
+              <div class="sp-controls">
+                <span class="sp-value" id="upver">v—</span>
+                <button class="sp-inline-btn" id="upcheck" type="button" title="从 GitHub 仓库检查新版本">检查更新</button>
+                <button class="sp-inline-btn primary" id="upapply" type="button" style="display:none" title="下载最新代码并覆盖程序文件（不动数据）">立即更新</button>
+              </div>
+            </div>
+          </div>
+          <div class="sp-hint" id="upstatus"></div>
+        </div>
       </div>
       <div class="setpage" id="page-hotkeys">
         <div class="ssec">快捷键</div>
@@ -159,11 +203,7 @@
         <div id="plglist"></div>
         <div class="srow"><button class="sbtn" id="plgreset" title="全部启用 + 默认顺序">恢复默认</button></div>
       </div>
-      <div class="srow" style="margin-top:12px">
-        <button class="sclose" id="sback" style="display:none">返回</button>
-        <button class="sclose" id="sclose2">关闭</button>
       </div>
-    </div>
 
     <!-- ===== 使用指南助手（设置 → 使用指南） ===== -->
     <div id="guidepanel" aria-hidden="true">
@@ -232,7 +272,7 @@
     <div id="parampool" role="dialog" aria-label="大脑参数">
       <div class="mp-head">
         <div class="mp-title">大脑参数</div>
-        <button class="hc-close" id="paramclose" title="关闭 (Esc)">✕</button>
+        <button class="hc-close" id="paramclose" title="关闭 (Esc)" aria-label="关闭">✕</button>
       </div>
       <div class="pp-status" id="ppstatus">加载中…</div>
       <div class="pp-tabs">
@@ -241,81 +281,160 @@
       </div>
       <div class="pp-body">
         <div class="pp-pane on" id="ppane-mt">
-          <div class="ssec">提供商</div>
-          <select id="pprov"></select>
-          <div class="ssec">模型</div>
-          <input id="pmodel" spellcheck="false" placeholder="留空自动（本地服务）">
-          <div class="ssec">温度 <span class="pp-hint" id="ptempv"></span></div>
-          <input id="ptemp" type="range" min="0" max="2" step="0.1" data-lq-val="ptempv">
-          <div class="ssec">最大回复 tokens</div>
-          <input id="ptoks" type="number" min="1" max="8192" step="1">
-          <div class="ssec">上下文条数（她记得多少轮）</div>
-          <input id="ptail" type="number" min="1" max="200" step="1">
-          <div class="ssec">副线注入条数（另一条线的背景，0=关闭）</div>
-          <input id="pside" type="number" min="0" max="50" step="1">
+          <div class="pp-field-grid">
+            <div class="pp-field full">
+              <label class="pp-field-label" for="pprov">提供商</label>
+              <select id="pprov"></select>
+            </div>
+            <div class="pp-field full">
+              <label class="pp-field-label" for="pmodel">模型</label>
+              <input id="pmodel" spellcheck="false" placeholder="留空自动（本地服务）">
+            </div>
+            <div class="pp-field full">
+              <label class="pp-field-label" for="ptemp">温度 <span class="pp-hint" id="ptempv"></span></label>
+              <input id="ptemp" type="range" min="0" max="2" step="0.1" data-lq-val="ptempv">
+            </div>
+            <div class="pp-field">
+              <label class="pp-field-label" for="ptoks">最大回复 tokens</label>
+              <input id="ptoks" type="number" min="1" max="8192" step="1">
+            </div>
+            <div class="pp-field">
+              <label class="pp-field-label" for="ptail">上下文条数
+                <button class="pp-info" type="button" data-tip="角色回复时参考多少轮历史对话" aria-label="说明">i</button>
+              </label>
+              <input id="ptail" type="number" min="1" max="200" step="1">
+            </div>
+            <div class="pp-field full">
+              <label class="pp-field-label" for="pside">副线注入条数
+                <button class="pp-info" type="button" data-tip="另一条线的背景对话参考条数，填 0 关闭" aria-label="说明">i</button>
+              </label>
+              <input id="pside" type="number" min="0" max="50" step="1">
+            </div>
+          </div>
         </div>
         <div class="pp-pane" id="ppane-pro">
-          <label class="srow"><input type="checkbox" id="pproactive"> 让角色在没人说话时主动找你</label>
+          <div class="pp-toggle-card">
+            <div class="pp-toggle-main">
+              <div class="pp-toggle-title">主动消息</div>
+              <div class="pp-toggle-desc">没人说话时，她也会主动来找你</div>
+            </div>
+            <label class="pp-switch"><input type="checkbox" id="pproactive" aria-label="主动消息"><span class="track"></span></label>
+          </div>
           <div class="pp-sub on" id="probox">
             <details class="pp-group" open>
-              <summary class="pp-group-h">什么时候可能开口</summary>
+              <summary class="pp-group-h">开口节奏</summary>
               <div class="pp-group-b">
-                <div class="ssec">开口时间窗（只在这段时间里可能主动）</div>
-                <div class="prow">
-                  <input id="pwind0" class="ptime" spellcheck="false" placeholder="09:00">
-                  <span class="pp-hint">至</span>
-                  <input id="pwind1" class="ptime" spellcheck="false" placeholder="23:00">
+                <div class="pp-field-grid">
+                  <div class="pp-field full">
+                    <label class="pp-field-label">可开口时间窗</label>
+                    <div class="pp-time-range">
+                      <input id="pwind0" class="ptime" spellcheck="false" placeholder="09:00" aria-label="开始时间">
+                      <span class="pp-time-sep">至</span>
+                      <input id="pwind1" class="ptime" spellcheck="false" placeholder="23:00" aria-label="结束时间">
+                    </div>
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pidle">沉默门槛（分钟）
+                      <button class="pp-info" type="button" data-tip="安静达到这么久后才可能主动开口" aria-label="说明">i</button>
+                    </label>
+                    <input id="pidle" type="number" min="1" max="1440" step="1">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pboot">开机后先安静（分钟）
+                      <button class="pp-info" type="button" data-tip="避免刚打开软件就弹出来" aria-label="说明">i</button>
+                    </label>
+                    <input id="pboot" type="number" min="0" max="120" step="1">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pgap">两次间隔至少（分钟）</label>
+                    <input id="pgap" type="number" min="1" max="1440" step="1">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pmaxday">每天最多</label>
+                    <input id="pmaxday" type="number" min="0" max="20" step="1">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pmaxrep">单次最多连发</label>
+                    <input id="pmaxrep" type="number" min="1" max="8" step="1">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pcheck">抽签频率（分钟）
+                      <button class="pp-info" type="button" data-tip="每多少分钟抽一次概率，越小反应越快" aria-label="说明">i</button>
+                    </label>
+                    <input id="pcheck" type="number" min="0.5" max="60" step="0.5">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="prohist">参考聊天记录</label>
+                    <input id="prohist" type="number" min="5" max="200" step="1">
+                  </div>
                 </div>
-                <div class="ssec">沉默满多少分钟才可能开口</div>
-                <input id="pidle" type="number" min="1" max="1440" step="1">
-                <div class="ssec">开机后先安静（分钟）—— 防止"一打开软件就弹出来"</div>
-                <input id="pboot" type="number" min="0" max="120" step="1">
-                <div class="ssec">两次主动之间至少隔多久（分钟）</div>
-                <input id="pgap" type="number" min="1" max="1440" step="1">
-                <div class="ssec">每天最多主动几条</div>
-                <input id="pmaxday" type="number" min="0" max="20" step="1">
-                <div class="ssec">一次最多连发几条</div>
-                <input id="pmaxrep" type="number" min="1" max="8" step="1">
-                <div class="ssec">每多少分钟抽一次概率（越小反应越快）</div>
-                <input id="pcheck" type="number" min="0.5" max="60" step="0.5">
-                <div class="ssec">主动开口时参考多少条聊天记录</div>
-                <input id="prohist" type="number" min="5" max="200" step="1">
               </div>
             </details>
             <details class="pp-group">
-              <summary class="pp-group-h">概率曲线 —— 越久越可能，但永远不保证</summary>
+              <summary class="pp-group-h">概率曲线</summary>
               <div class="pp-group-b">
-                <div class="ssec">沉默刚够门槛时的概率（下限，小概率也会早早想你）</div>
-                <input id="pfloor" type="number" min="0" max="1" step="0.01">
-                <div class="ssec">概率天花板（上限，别给到 1，留"这次不说"的余地）</div>
-                <input id="pceil" type="number" min="0" max="1" step="0.01">
-                <div class="ssec">从下限爬到上限要多久（分钟，越小越黏人）</div>
-                <input id="ptau" type="number" min="1" max="240" step="1">
-                <div class="pp-hint pp-curve" id="pcurve"></div>
+                <div class="pp-field-grid">
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pfloor">初始概率
+                      <button class="pp-info" type="button" data-tip="沉默刚够门槛时的概率，小概率也会早早想你" aria-label="说明">i</button>
+                    </label>
+                    <input id="pfloor" type="number" min="0" max="1" step="0.01">
+                  </div>
+                  <div class="pp-field">
+                    <label class="pp-field-label" for="pceil">概率上限
+                      <button class="pp-info" type="button" data-tip="别给到 1，留一点“这次不说”的余地" aria-label="说明">i</button>
+                    </label>
+                    <input id="pceil" type="number" min="0" max="1" step="0.01">
+                  </div>
+                  <div class="pp-field full">
+                    <label class="pp-field-label" for="ptau">达到上限所需时间（分钟）
+                      <button class="pp-info" type="button" data-tip="越小越黏人" aria-label="说明">i</button>
+                    </label>
+                    <input id="ptau" type="number" min="1" max="240" step="1">
+                  </div>
+                  <div class="pp-field full">
+                    <div class="pp-hint pp-curve" id="pcurve"></div>
+                  </div>
+                </div>
               </div>
             </details>
             <details class="pp-group">
-              <summary class="pp-group-h">话头掉了补一句（续话通道）</summary>
+              <summary class="pp-group-h">续话通道</summary>
               <div class="pp-group-b">
-                <label class="srow"><input type="checkbox" id="pfollow"> 刚聊完、你突然不出声时，她可能再补一句</label>
+                <label class="pp-follow-row">
+                  <span class="pp-follow-label">刚聊完、对方突然不出声时，可能再补一句</span>
+                  <span class="pp-switch"><input type="checkbox" id="pfollow" aria-label="续话通道"><span class="track"></span></span>
+                </label>
                 <div class="pp-sub on" id="fobox">
-                  <div class="ssec">你沉默多少分钟算"话头掉了"（下限）</div>
-                  <input id="pfmin" type="number" min="1" max="60" step="1">
-                  <div class="ssec">沉默超过多少分钟就不补了（上限，交给久别主动）</div>
-                  <input id="pfmax" type="number" min="1" max="240" step="1">
-                  <div class="ssec">补话概率</div>
-                  <input id="pfchance" type="number" min="0" max="1" step="0.01">
+                  <div class="pp-field-grid">
+                    <div class="pp-field">
+                      <label class="pp-field-label" for="pfmin">沉默下限（分钟）
+                        <button class="pp-info" type="button" data-tip="超过多久算“话头掉了”" aria-label="说明">i</button>
+                      </label>
+                      <input id="pfmin" type="number" min="1" max="60" step="1">
+                    </div>
+                    <div class="pp-field">
+                      <label class="pp-field-label" for="pfmax">沉默上限（分钟）
+                        <button class="pp-info" type="button" data-tip="超过多久就不补了，交给久别主动" aria-label="说明">i</button>
+                      </label>
+                      <input id="pfmax" type="number" min="1" max="240" step="1">
+                    </div>
+                    <div class="pp-field full">
+                      <label class="pp-field-label" for="pfchance">补话概率</label>
+                      <input id="pfchance" type="number" min="0" max="1" step="0.01">
+                    </div>
+                  </div>
                 </div>
               </div>
             </details>
           </div>
         </div>
-        <div class="pp-restart" id="pprestart" style="display:none">⚠ 已改需重启大脑生效的项目：请重启窗口（或 brain）后生效</div>
       </div>
+      <div class="pp-restart" id="pprestart" style="display:none">⚠ 已改需重启大脑生效的项目：请重启窗口（或 brain）后生效</div>
       <div class="mp-foot">
-        <button class="sbtn" id="ppstart" title="启动大脑进程">启动大脑</button>
         <button class="sbtn" id="pprestore" title="恢复上一次保存前的配置">恢复上次备份</button>
         <span class="sp"></span>
+        <button class="sbtn" id="ppstart" title="启动大脑进程">启动大脑</button>
         <button class="sbtn pp-save" id="ppsave">保存并生效</button>
       </div>
     </div>
