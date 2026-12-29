@@ -357,6 +357,15 @@ def _public_action(action):
     return out
 
 
+def _render_prompt_placeholders(text):
+    """把提示词里的项目路径占位符替换成当前机器上的真实项目根目录。"""
+    root = str(ROOT.resolve())
+    out = str(text or "")
+    for key in ("{{PROJECT_ROOT}}", "{{PROJECT_DIR}}", "{{项目根目录}}", "{{项目目录}}"):
+        out = out.replace(key, root)
+    return out
+
+
 def _extract_prompt_from_guide(guide, section_id):
     """从指南指定章节的代码块中取可复制的提示词正文（去掉围栏）。"""
     try:
@@ -411,6 +420,7 @@ def match_guide_actions(question, hits=None, actions=None, limit=2, guide=None):
             # 提示词必须从指南原文代码块实时提取，避免在动作表里维护第二份内容。
             source_section = action.get("source_section") or ""
             copy_text = _extract_prompt_from_guide(guide, source_section) if guide else ""
+            copy_text = _render_prompt_placeholders(copy_text)
             if not copy_text:
                 continue
             pub["copy_text"] = copy_text

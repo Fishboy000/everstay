@@ -102,7 +102,7 @@
   {
     "id": "copy.external_agent_prompt",
     "label": "复制改程序提示词",
-    "hint": "复制给外部 AI Agent（Claude Code / Codex / Cursor 等），补上需求后让它改",
+    "hint": "复制给外部 AI Agent（Claude Code / Codex / Cursor 等），已自动带入本机项目路径；补上需求后让它改",
     "kind": "copy_prompt",
     "source_section": "10.5",
     "keywords": ["改软件", "修改软件", "改程序", "修改程序", "加功能", "新增功能", "加个功能", "加一个新功能", "新功能", "改功能", "删除功能", "改界面", "界面布局", "改代码", "修代码", "修bug", "修 bug", "程序bug", "二次开发", "外部ai", "外部 ai", "外部agent", "外部 agent", "ai agent", "claude code", "codex", "cursor"],

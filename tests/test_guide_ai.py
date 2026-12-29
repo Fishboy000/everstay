@@ -183,6 +183,14 @@ class GuideAITest(unittest.TestCase):
         self.assertIn("你是 Everstay 开源版的本地维护工程师", copy_act["copy_text"])
         self.assertIn("我的需求：", copy_act["copy_text"])
         self.assertNotIn("```", copy_act["copy_text"])
+        # 占位符在动作卡返回时已替换为本机真实项目根目录
+        root_str = str(guide_ai.ROOT.resolve())
+        self.assertIn(root_str, copy_act["copy_text"])
+        self.assertNotIn("{{PROJECT_ROOT}}", copy_act["copy_text"])
+        self.assertNotIn("{{PROJECT_ROOT}}", json.dumps(copy_act, ensure_ascii=False))
+        # 指南原文仍保留占位符，方便静态文档通用
+        sec_105 = {s["id"]: s for s in g["sections"]}["10.5"]
+        self.assertIn("{{PROJECT_ROOT}}", sec_105["content"])
         self.assertNotIn("keywords", copy_act)
 
         def fake_call(provider, messages, **kw):
