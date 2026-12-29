@@ -2198,9 +2198,14 @@ setTimeout(() => {
   const sendBtn = document.getElementById('guidSend');
   const src = document.getElementById('guidesrc');
   const srcTitle = document.getElementById('guideSrcTitle');
+  const srcPath = document.getElementById('guideSrcPath');
   const srcBody = document.getElementById('guideSrcBody');
   const srcMask = document.getElementById('guidesrcmask');
   const srcClose = document.getElementById('guideSrcClose');
+  const srcPrev = document.getElementById('guideSrcPrev');
+  const srcNext = document.getElementById('guideSrcNext');
+  const srcBackChat = document.getElementById('guideSrcBackChat');
+  const chapterSearch = document.getElementById('guidChapterSearch');
   const chips = document.getElementById('guidChips');
 
   let sections = [];
@@ -2208,6 +2213,9 @@ setTimeout(() => {
   let loaded = false;
   let busy = false;
   let history = [];
+  let expanded = new Set();
+  let chapterQuery = '';
+  let currentSourceId = '';
 
   function gdEsc(s){
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -2239,14 +2247,14 @@ setTimeout(() => {
     const lines = text.split('\n');
     const out = [];
     let i = 0;
-    const isBlockStart = ln => /^\s*(#{1,4}\s+|[-*+]\s+|\d+[.)]\s+|>\s?|```)/.test(ln) || /^\s*(---+|\*\*\*+)\s*$/.test(ln);
+    const isBlockStart = ln => /^\s*(#{1,5}\s+|[-*+]\s+|\d+[.)]\s+|>\s?|```)/.test(ln) || /^\s*(---+|\*\*\*+)\s*$/.test(ln);
     while(i < lines.length){
       const line = lines[i];
       if(!line.trim()){ i++; continue; }
       const fm = line.trim().match(/^\u0000F(\d+)\u0000$/);
       if(fm){ out.push(fences[+fm[1]] || ''); i++; continue; }
       if(/^\s*(---+|\*\*\*+)\s*$/.test(line)){ out.push('<hr>'); i++; continue; }
-      const hm = line.match(/^\s*(#{1,4})\s+(.+?)\s*$/);
+      const hm = line.match(/^\s*(#{1,5})\s+(.+?)\s*$/);
       if(hm){ out.push('<h' + (hm[1].length <= 2 ? '4' : '5') + '>' + gdInline(hm[2]) + '</h' + (hm[1].length <= 2 ? '4' : '5') + '>'); i++; continue; }
       // 表格：当前行含 |，下一行是 |---|---| 分隔行
       if(line.includes('|') && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])){
@@ -2350,21 +2358,83 @@ setTimeout(() => {
   }
   function removeTyping(){ const t = document.getElementById('guidTyping'); if(t) t.remove(); }
 
+  function initExpanded(){
+    expanded = new Set();
+    sections.forEach(s => {
+      if((s.level === 2 || s.level === 3) && (s.children || []).length) expanded.add(s.id);
+    });
+  }
+  function sectionMatches(sec, q){
+    if(!q) return true;
+    const hay = [
+      sec.title || '',
+      sec.content || '',
+      (sec.path || []).map(p => p.title || '').join(' '),
+    ].join('\n').toLowerCase();
+    return q.split(/\s+/).every(w => !w || hay.includes(w));
+  }
+  function computeVisible(q){
+    if(!q) return null;
+    const vis = new Set();
+    sections.forEach(s => {
+      if(!sectionMatches(s, q)) return;
+      vis.add(s.id);
+      let pid = s.parent || '';
+      while(pid && sectionMap[pid]){
+        vis.add(pid);
+        pid = sectionMap[pid].parent || '';
+      }
+    });
+    return vis;
+  }
   function renderChapters(){
     chapterList.innerHTML = '';
     if(!sections.length){
       chapterList.innerHTML = '<div class="gd-loading">没有可显示的章节</div>';
       return;
     }
-    sections.forEach(sec => {
+    const q = chapterQuery.trim().toLowerCase();
+    const visible = computeVisible(q);
+    let shown = 0;
+    function renderNode(sec, depth){
+      if(visible && !visible.has(sec.id)) return;
+      const kids = (sec.children || []).map(id => sectionMap[id]).filter(Boolean);
+      const hasChild = kids.length > 0;
+      const isExpanded = q ? true : expanded.has(sec.id);
+      const row = document.createElement('div');
+      row.className = 'gd-ch-node';
+      row.style.paddingLeft = (6 + depth * 12) + 'px';
+      const caret = document.createElement('button');
+      caret.type = 'button';
+      caret.className = 'gd-ch-caret' + (hasChild ? '' : ' empty');
+      caret.textContent = hasChild ? (isExpanded ? '▾' : '▸') : '·';
+      caret.tabIndex = hasChild ? 0 : -1;
+      if(hasChild){
+        caret.title = isExpanded ? '收起' : '展开';
+        caret.addEventListener('click', ev => {
+          ev.stopPropagation();
+          if(expanded.has(sec.id)) expanded.delete(sec.id); else expanded.add(sec.id);
+          renderChapters();
+        });
+      }
+      row.appendChild(caret);
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'gd-ch-item' + (sec.level === 3 ? ' lv3' : ' lv2');
+      b.dataset.sid = sec.id;
+      b.className = 'gd-ch-item lv' + Math.min(5, Math.max(2, sec.level || 2)) + (currentSourceId === sec.id ? ' active' : '');
       b.textContent = sec.title || sec.id;
       b.title = sec.title || sec.id;
-      b.addEventListener('click', () => { showSource(sec.id); if(side.classList.contains('side-open')) side.classList.remove('side-open'); });
-      chapterList.appendChild(b);
-    });
+      b.addEventListener('click', () => {
+        showSource(sec.id);
+        if(side.classList.contains('side-open')) side.classList.remove('side-open');
+      });
+      row.appendChild(b);
+      chapterList.appendChild(row);
+      shown++;
+      if(hasChild && isExpanded) kids.forEach(k => renderNode(k, depth + 1));
+    }
+    sections.filter(s => !s.parent).forEach(s => renderNode(s, 0));
+    if(q && !shown) chapterList.innerHTML = '<div class="gd-loading">没有匹配的章节</div>';
   }
   function loadChapters(){
     if(typeof Bridge.guide_chapters !== 'function'){
@@ -2379,6 +2449,7 @@ setTimeout(() => {
       sections = Array.isArray(res.sections) ? res.sections : [];
       sectionMap = {};
       sections.forEach(s => { sectionMap[s.id] = s; });
+      initExpanded();
       loaded = true;
       renderChapters();
       metaEl.textContent = 'AI 指南助手 · 基于《使用指南》' + (res.version ? ' v' + res.version : '');
@@ -2387,6 +2458,17 @@ setTimeout(() => {
     });
   }
 
+  function updateSourceNav(){
+    const idx = sections.findIndex(s => s.id === currentSourceId);
+    const prev = idx > 0 ? sections[idx - 1] : null;
+    const next = idx >= 0 && idx + 1 < sections.length ? sections[idx + 1] : null;
+    srcPrev.disabled = !prev;
+    srcNext.disabled = !next;
+    srcPrev.dataset.sid = prev ? prev.id : '';
+    srcNext.dataset.sid = next ? next.id : '';
+    srcPrev.title = prev ? prev.title : '';
+    srcNext.title = next ? next.title : '';
+  }
   function showSource(id){
     const sec = sectionMap[id];
     if(!sec){
@@ -2396,6 +2478,7 @@ setTimeout(() => {
           if(res && res.ok !== false){
             sections = res.sections || [];
             sectionMap = {}; sections.forEach(s => sectionMap[s.id] = s);
+            initExpanded();
             loaded = true; renderChapters();
             if(sectionMap[id]) showSource(id);
           }
@@ -2403,12 +2486,35 @@ setTimeout(() => {
       }
       return;
     }
+    currentSourceId = id;
     srcTitle.textContent = sec.title || ('章节 ' + id);
-    srcBody.innerHTML = gdMd(sec.content || '（本章节暂无额外文字）');
+    const parents = (sec.path || []).slice(0, -1).map(p => p.title || '').filter(Boolean);
+    srcPath.textContent = parents.join(' › ');
+    srcPath.style.display = parents.length ? '' : 'none';
+    const kids = (sec.children || []).map(cid => sectionMap[cid]).filter(Boolean);
+    let html = '';
+    if(kids.length){
+      html += '<div class="gs-toc"><div class="gs-toc-title">本节目录</div><div class="gs-toc-list">' +
+        kids.map(k => '<button type="button" class="gs-toc-item" data-sid="' + gdEsc(k.id) + '">' + gdEsc(k.title || k.id) + '</button>').join('') +
+        '</div></div>';
+    }
+    html += gdMd(sec.content || '（本章节暂无额外文字）');
+    srcBody.innerHTML = html;
+    srcBody.querySelectorAll('.gs-toc-item').forEach(b => {
+      b.addEventListener('click', () => showSource(b.dataset.sid));
+    });
     src.classList.add('on'); src.setAttribute('aria-hidden', 'false');
     try{ srcBody.scrollTop = 0; }catch(_){}
+    updateSourceNav();
+    chapterList.querySelectorAll('.gd-ch-item').forEach(el => {
+      el.classList.toggle('active', el.dataset.sid === id);
+    });
   }
-  function closeSource(){ src.classList.remove('on'); src.setAttribute('aria-hidden', 'true'); }
+  function closeSource(){
+    src.classList.remove('on'); src.setAttribute('aria-hidden', 'true');
+    currentSourceId = '';
+    chapterList.querySelectorAll('.gd-ch-item.active').forEach(el => el.classList.remove('active'));
+  }
 
   function askGuide(question){
     const q = String(question == null ? '' : question).trim();
@@ -2472,6 +2578,17 @@ setTimeout(() => {
   document.getElementById('guidnew').addEventListener('click', resetChat);
   document.getElementById('guideSrcClose').addEventListener('click', closeSource);
   srcMask.addEventListener('click', closeSource);
+  srcBackChat.addEventListener('click', () => {
+    closeSource();
+    scrollBottom();
+    try{ input.focus(); }catch(_){}
+  });
+  srcPrev.addEventListener('click', () => { if(srcPrev.dataset.sid) showSource(srcPrev.dataset.sid); });
+  srcNext.addEventListener('click', () => { if(srcNext.dataset.sid) showSource(srcNext.dataset.sid); });
+  chapterSearch.addEventListener('input', () => {
+    chapterQuery = chapterSearch.value || '';
+    renderChapters();
+  });
   sendBtn.addEventListener('click', () => { const v = input.value; input.value = ''; askGuide(v); });
   input.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); const v = input.value; input.value = ''; askGuide(v); } });
   chips.addEventListener('click', e => {

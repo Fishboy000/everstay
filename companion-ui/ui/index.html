@@ -187,6 +187,7 @@
         <div class="gd-body">
           <aside class="gd-side" id="guidSide">
             <div class="gd-side-title">指南章节</div>
+            <div class="gd-search"><input id="guidChapterSearch" type="text" placeholder="搜索章节或内容…" autocomplete="off"></div>
             <div class="gd-chapters" id="guidChapterList"><div class="gd-loading">加载中…</div></div>
             <div class="gd-side-note">点章节直接看原文；平时直接提问，助手会从《使用指南》里找相关章节整理回答。</div>
           </aside>
@@ -217,13 +218,21 @@
       <div class="gs-mask" id="guidesrcmask"></div>
       <div class="gs-box" role="dialog" aria-modal="true" aria-label="指南原文">
         <div class="gs-head">
-          <div>
+          <div class="gs-head-main">
             <div class="gs-kicker">使用指南 · 原文</div>
             <div class="gs-title" id="guideSrcTitle"></div>
+            <div class="gs-path" id="guideSrcPath"></div>
           </div>
-          <button class="gd-hbtn gd-close" id="guideSrcClose" type="button" title="关闭">✕</button>
+          <div class="gs-head-actions">
+            <button class="gd-hbtn" id="guideSrcBackChat" type="button" title="关闭原文并返回对话">返回问答</button>
+            <button class="gd-hbtn gd-close" id="guideSrcClose" type="button" title="关闭">✕</button>
+          </div>
         </div>
         <div class="gs-body" id="guideSrcBody"></div>
+        <div class="gs-foot">
+          <button class="gs-nav" id="guideSrcPrev" type="button">‹ 上一节</button>
+          <button class="gs-nav" id="guideSrcNext" type="button">下一节 ›</button>
+        </div>
       </div>
     </div>
 
