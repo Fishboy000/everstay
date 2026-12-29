@@ -110,15 +110,17 @@ namespace EverstaySetup
                     Report(form, log, logFile, "正在创建快捷方式…", 93);
                     string pythonw = Path.Combine(target, ".venv", "Scripts", "pythonw.exe");
                     string everstay = Path.Combine(target, "Everstay.pyw");
+                    string appIcon = Path.Combine(target, "companion-ui", "assets", "app.ico");
                     if (!File.Exists(pythonw) || !File.Exists(everstay))
                     {
                         throw new Exception("缺少启动文件：pythonw.exe 或 Everstay.pyw");
                     }
+                    if (!File.Exists(appIcon)) appIcon = null;
                     string shortcutDirs = opt.ShortcutDir;
                     if (!string.IsNullOrEmpty(shortcutDirs))
                     {
                         Directory.CreateDirectory(shortcutDirs);
-                        CreateShortcut(Path.Combine(shortcutDirs, "Everstay.lnk"), pythonw, "\"" + everstay + "\"", target, log, form, logFile);
+                        CreateShortcut(Path.Combine(shortcutDirs, "Everstay.lnk"), pythonw, "\"" + everstay + "\"", target, appIcon, log, form, logFile);
                     }
                     else
                     {
@@ -126,7 +128,7 @@ namespace EverstaySetup
                         if (!string.IsNullOrEmpty(startMenu))
                         {
                             Directory.CreateDirectory(startMenu);
-                            CreateShortcut(Path.Combine(startMenu, "Everstay.lnk"), pythonw, "\"" + everstay + "\"", target, log, form, logFile);
+                            CreateShortcut(Path.Combine(startMenu, "Everstay.lnk"), pythonw, "\"" + everstay + "\"", target, appIcon, log, form, logFile);
                         }
                         if (opt.DesktopShortcut)
                         {
@@ -134,7 +136,7 @@ namespace EverstaySetup
                             if (!string.IsNullOrEmpty(desktop))
                             {
                                 Directory.CreateDirectory(desktop);
-                                CreateShortcut(Path.Combine(desktop, "Everstay.lnk"), pythonw, "\"" + everstay + "\"", target, log, form, logFile);
+                                CreateShortcut(Path.Combine(desktop, "Everstay.lnk"), pythonw, "\"" + everstay + "\"", target, appIcon, log, form, logFile);
                             }
                         }
                     }
@@ -271,7 +273,7 @@ namespace EverstaySetup
         }
 
         private static void CreateShortcut(string lnkPath, string targetPath, string arguments,
-            string workingDir, StringBuilder log, InstallForm form, string logFile)
+            string workingDir, string iconPath, StringBuilder log, InstallForm form, string logFile)
         {
             Type shellType = Type.GetTypeFromProgID("WScript.Shell");
             if (shellType == null) throw new Exception("当前系统不支持创建快捷方式（WScript.Shell 不可用）");
@@ -283,6 +285,10 @@ namespace EverstaySetup
             st.InvokeMember("Arguments", BindingFlags.SetProperty, null, shortcut, new object[] { arguments });
             st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, shortcut, new object[] { workingDir });
             st.InvokeMember("Description", BindingFlags.SetProperty, null, shortcut, new object[] { "Everstay" });
+            if (!string.IsNullOrEmpty(iconPath))
+            {
+                st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, shortcut, new object[] { iconPath + ",0" });
+            }
             st.InvokeMember("Save", BindingFlags.InvokeMethod, null, shortcut, null);
             LogBoth(log, form, logFile, "Shortcut created: " + lnkPath);
         }

@@ -338,6 +338,11 @@ def build_installer_exe(payload: Path) -> Path:
     cmd = [
         str(csc), "/nologo", "/target:winexe", "/optimize+", "/utf8output",
         "/out:" + str(out),
+    ]
+    icon = ROOT / "companion-ui" / "assets" / "app.ico"
+    if icon.is_file():
+        cmd.append("/win32icon:" + str(icon))
+    cmd += [
         "/r:System.dll", "/r:System.Core.dll", "/r:System.Windows.Forms.dll",
         "/r:System.Drawing.dll", "/r:System.IO.Compression.dll",
         "/r:System.IO.Compression.FileSystem.dll",
