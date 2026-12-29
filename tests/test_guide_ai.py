@@ -172,6 +172,33 @@ class GuideAITest(unittest.TestCase):
         self.assertNotIn("keywords", res["actions"][0])
         self.assertNotIn("sections", res["actions"][0])
 
+    def test_copy_external_agent_prompt_action(self):
+        g = guide_ai.load_guide()
+        q = "我想给软件加一个新功能，让外部AI帮我改"
+        hits = guide_ai.search_sections(q, g)
+        acts = guide_ai.match_guide_actions(q, hits, guide=g)
+        copy_act = next(a for a in acts if a["id"] == "copy.external_agent_prompt")
+        self.assertEqual(copy_act["kind"], "copy_prompt")
+        self.assertEqual(copy_act["source_section"], "10.5")
+        self.assertIn("你是 Everstay 开源版的本地维护工程师", copy_act["copy_text"])
+        self.assertIn("我的需求：", copy_act["copy_text"])
+        self.assertNotIn("```", copy_act["copy_text"])
+        self.assertNotIn("keywords", copy_act)
+
+        def fake_call(provider, messages, **kw):
+            return json.dumps({"answer": "可以复制提示词交给外部 AI。", "sources": ["10.4"]},
+                              ensure_ascii=False)
+
+        res = guide_ai.guide_ask(q, call_fn=fake_call)
+        self.assertTrue(res.get("ok"))
+        ids = [a["id"] for a in res["actions"]]
+        self.assertIn("copy.external_agent_prompt", ids)
+
+        # “改规则提示词”属于软件内规则修改，不应误出改程序提示词卡
+        rules_q = "怎么修改规则提示词"
+        rules_acts = guide_ai.match_guide_actions(rules_q, [], guide=g)
+        self.assertNotIn("copy.external_agent_prompt", [a["id"] for a in rules_acts])
+
     def test_history_is_passed_and_bounded(self):
         seen = {}
 

@@ -2342,8 +2342,47 @@ setTimeout(() => {
     el.classList.add('guide-action-flash');
     setTimeout(() => { try{ el.classList.remove('guide-action-flash'); }catch(_){} }, 2300);
   }
-  function handleGuideAction(a){
+  function copyGuideText(text){
+    const fallback = () => {
+      try{
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          return navigator.clipboard.writeText(text).then(() => true).catch(() => false);
+        }
+      }catch(_){}
+      return Promise.resolve(false);
+    };
+    try{
+      if(typeof Bridge.copy_text === 'function'){
+        return Promise.resolve(Bridge.copy_text(text)).then(ok => (ok === true) ? true : fallback());
+      }
+    }catch(_){}
+    return fallback();
+  }
+  function handleGuideAction(a, btn){
     if(!a) return;
+    if(a.kind === 'copy_prompt'){
+      const text = String(a.copy_text || '');
+      if(!text){
+        if(typeof toast === 'function') toast('提示词读取失败，请打开原文手动复制');
+        return;
+      }
+      copyGuideText(text).then(ok => {
+        if(ok){
+          if(typeof toast === 'function') toast('已复制改程序提示词');
+          if(btn){
+            const lab = btn.querySelector('.gd-action-label');
+            if(lab){
+              const orig = lab.textContent;
+              lab.textContent = '已复制 ✓ 去粘贴给外部 AI';
+              setTimeout(() => { try{ lab.textContent = orig; }catch(_){} }, 2200);
+            }
+          }
+        }else if(typeof toast === 'function'){
+          toast('复制失败，请打开原文手动复制');
+        }
+      }).catch(() => { if(typeof toast === 'function') toast('复制失败，请打开原文手动复制'); });
+      return;
+    }
     if(a.kind === 'admin'){
       const openAdmin = () => {
         if(typeof Bridge.mem_open_viz !== 'function'){
@@ -2402,7 +2441,7 @@ setTimeout(() => {
           hint.textContent = a.hint;
           b.appendChild(hint);
         }
-        b.addEventListener('click', () => handleGuideAction(a));
+        b.addEventListener('click', () => handleGuideAction(a, b));
         box.appendChild(b);
       });
     }

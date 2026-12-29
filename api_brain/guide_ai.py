@@ -357,8 +357,23 @@ def _public_action(action):
     return out
 
 
-def match_guide_actions(question, hits=None, actions=None, limit=2):
-    """按用户问题关键词 + 已命中章节，匹配 0~2 个界面入口（按需出现，不常驻）。"""
+def _extract_prompt_from_guide(guide, section_id):
+    """从指南指定章节的代码块中取可复制的提示词正文（去掉围栏）。"""
+    try:
+        sec = _section_map(guide).get(str(section_id or ""))
+        if not sec:
+            return ""
+        content = sec.get("content") or ""
+        m = re.search(r"```(?:text|txt|markdown)?[^\n]*\n([\s\S]*?)```", content)
+        if not m:
+            return ""
+        return m.group(1).strip()
+    except Exception:
+        return ""
+
+
+def match_guide_actions(question, hits=None, actions=None, limit=2, guide=None):
+    """按用户问题关键词 + 已命中章节，匹配 0~2 个入口动作（按需出现，不常驻）。"""
     q = str(question or "").lower().strip()
     if not q:
         return []
@@ -391,8 +406,17 @@ def match_guide_actions(question, hits=None, actions=None, limit=2):
         aid = action.get("id") or ""
         if not aid or aid in seen:
             continue
+        pub = _public_action(action)
+        if action.get("kind") == "copy_prompt":
+            # 提示词必须从指南原文代码块实时提取，避免在动作表里维护第二份内容。
+            source_section = action.get("source_section") or ""
+            copy_text = _extract_prompt_from_guide(guide, source_section) if guide else ""
+            if not copy_text:
+                continue
+            pub["copy_text"] = copy_text
+            pub["source_section"] = source_section
         seen.add(aid)
-        out.append(_public_action(action))
+        out.append(pub)
         if len(out) >= max(1, int(limit)):
             break
     return out
@@ -645,7 +669,7 @@ def guide_ask(question, history=None, guide_path=None, provider=None, call_fn=No
         return {"ok": False, "error": "使用指南文件读取失败，请确认《使用指南.md》还在软件根目录。"}
 
     hits = search_sections(q, guide=guide, limit=max_sections)
-    actions = match_guide_actions(q, hits)
+    actions = match_guide_actions(q, hits, guide=guide)
     if not hits:
         return {
             "ok": False,
