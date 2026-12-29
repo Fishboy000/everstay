@@ -87,13 +87,15 @@
   > 夏蝉（语音 7″）：这话说得耍还要耍出正经来了，那我这余生里窝半天，是不是算功勋卓著了？
 
 > QQ 截图来自另一演示实例「夏蝉」（虚构角色）的真实运行画面，仅展示 QQ 通道的识图与语音能力，角色数据不在仓库内。
-> QQ 链路为可选接入：需自备 QQ 开放平台机器人的 AppID / AppSecret，安装 `requests websockets`，按《操作指南》§4.3 配置（大号 NapCat 通道需另补桥脚本）；识图需主模型支持视觉（provider 里 `"vision": true`）；语音需配置 TTS（《操作指南》§4.4）。
+> QQ 链路为可选接入：需自备 QQ 开放平台机器人的 AppID / AppSecret，安装 `requests websockets`，按[使用指南](使用指南.md)的 QQ 章节配置（大号 NapCat 通道需另补桥脚本）；识图需主模型支持视觉（provider 里 `"vision": true`）；语音需配置 TTS（《使用指南》语音章节）。
 
 ## 快速上手
 
 ### 方式一：Windows 一键安装包（推荐）
 
 前往 [Releases](https://github.com/Fishboy000/everstay/releases/latest) 下载最新的 `Everstay-Setup-<版本>-win64.exe`，双击安装即可。安装包内置 Python 运行时和离线依赖（含 QQ 所需的 `requests` / `websockets`），不需要另装 Python；安装完成会创建带图标的「Everstay」开始菜单/桌面快捷方式，首次启动自动进入初始化向导。
+
+更完整的步骤和常见问题见 **[使用指南](使用指南.md)**。
 
 ### 方式二：源码运行
 

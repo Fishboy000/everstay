@@ -43,7 +43,7 @@ _ALLOW_ROOT_FILES = {
     "setup.py", "setup.html", "setup_gui.pyw", "reset_data.py", "stop.py", "重置数据.py",
     "初始化.bat", "启动.bat", "停止.bat", "重置数据.bat",
     "requirements.txt", "requirements-voice.txt", "pyproject.toml", "VERSION",
-    "README.md", "LICENSE", "操作指南.md", "项目地图.md",
+    "README.md", "LICENSE", "操作指南.md", "使用指南.md", "项目地图.md",
     ".env.example", ".gitignore", ".gitattributes",
 }
 # 顶层放行的目录（其内部还要过保护名单）
