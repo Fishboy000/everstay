@@ -68,7 +68,7 @@ window.Bridge = (() => {
       start_brain:         () => _call('start_brain'),
       open_log:            () => _call('open_log'),
       update_check:        () => _call('update_check'),
-      update_apply:        () => _call('update_apply'),
+      update_apply:        (confirmRules, skipRules) => _call('update_apply', !!confirmRules, !!skipRules),
       get_win_rect:        () => _call('get_win_rect'),
       get_win_size:        () => _call('get_win_size'),
       move_to:             (x, y) => _call('move_to', x, y),

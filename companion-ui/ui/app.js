@@ -1363,18 +1363,36 @@ function toggleSettings(){ setpanel.classList.contains('on') ? closeSettings() :
     if(upcheck) upcheck.disabled = true;
     if(upstatus) upstatus.textContent = '正在下载并更新…（请稍候）';
     try{
-      const r = await Bridge.update_apply();
+      let r = await Bridge.update_apply(false, false);
+      if(r && r.ok !== false && r.needs_rule_confirm){
+        const files = (r.rule_changes || []).map(x => String(x).replace('api_brain/rules/', ''));
+        const shown = files.slice(0, 12).join('\n') + (files.length > 12 ? '\n…等 ' + files.length + ' 个文件' : '');
+        if(window.confirm('本次更新会覆盖以下规则文件：\n' + shown + '\n\n覆盖前会自动备份旧文件。\n\n点【确定】：覆盖这些规则文件并继续更新\n点【取消】：选择保留本地规则、仅更新其他程序文件')){
+          r = await Bridge.update_apply(true, false);
+        }else{
+          if(window.confirm('保留本地规则、只更新其他程序文件吗？\n\n点【确定】：跳过这些规则文件继续更新\n点【取消】：取消本次更新')){
+            r = await Bridge.update_apply(false, true);
+          }else{
+            if(upstatus) upstatus.textContent = '已取消更新，未修改任何文件';
+            upapply.disabled = false;
+            return;
+          }
+        }
+      }
       if(!r || r.ok === false){
         if(upstatus) upstatus.textContent = '更新失败：' + ((r && r.error) || '未知错误');
         upapply.disabled = false;
         return;
       }
+      const keptRules = (r.skipped_rules && r.skipped_rules.length)
+        ? '；已保留 ' + r.skipped_rules.length + ' 个本地规则文件（未覆盖）' : '';
       if(!r.count){
-        if(upstatus) upstatus.textContent = r.message || '已是最新版本，无需更新';
+        if(upstatus) upstatus.textContent = (r.message || '已是最新版本，无需更新') + keptRules;
+        if(r.applied_version && upver) upver.textContent = '当前版本 v' + r.applied_version;
         upapply.style.display = 'none';
         return;
       }
-      if(upstatus) upstatus.textContent = '已更新 ' + r.count + ' 个文件' + (r.backup_dir ? '（旧文件已备份到「更新备份」）' : '') + '，重启聊天窗和大脑后生效';
+      if(upstatus) upstatus.textContent = '已更新 ' + r.count + ' 个文件' + keptRules + (r.backup_dir ? '（旧文件已备份到「更新备份」）' : '') + '，重启聊天窗和大脑后生效';
       if(upver && r.applied_version) upver.textContent = '当前版本 v' + r.applied_version;
       upapply.style.display = 'none';
       if(typeof toast === 'function') toast('更新完成，重启后生效');

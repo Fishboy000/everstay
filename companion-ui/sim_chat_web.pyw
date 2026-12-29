@@ -3440,9 +3440,10 @@ class Api:
         except Exception as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 
-    def update_apply(self):
+    def update_apply(self, confirm_rules=False, skip_rules=False):
         try:
-            return self._self_update_mod().apply_update()
+            return self._self_update_mod().apply_update(
+                confirm_rules=bool(confirm_rules), skip_rules=bool(skip_rules))
         except Exception as e:
             return {"ok": False, "error": "%s: %s" % (type(e).__name__, e)}
 

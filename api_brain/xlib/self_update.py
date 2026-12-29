@@ -332,11 +332,19 @@ def _strip_top(rel: str) -> str:
     return ""
 
 
-def apply_update() -> dict:
-    """下载最新代码 → 过滤保护名单 → 备份旧文件 → 覆盖 → 写状态。"""
+def apply_update(confirm_rules: bool = False, skip_rules: bool = False) -> dict:
+    """下载最新代码 → 过滤保护名单 → 备份旧文件 → 覆盖 → 写状态。
+
+    规则保护：api_brain/rules/ 下已存在且内容会变化的规则文件，默认不直接覆盖，
+    先返回 needs_rule_confirm=True 让调用方确认；用户可选择：
+      - confirm_rules=True：覆盖规则文件（覆盖前照常备份）；
+      - skip_rules=True：保留本地规则，只更新其他程序文件；
+      - 两者都不传：只返回确认提示，不写任何文件。
+    """
     repo = _repo()
     out = {"ok": True, "count": 0, "changed": [], "skipped": 0, "backup_dir": "",
-           "applied_version": "", "restart_required": False, "message": "", "error": ""}
+           "applied_version": "", "restart_required": False, "message": "", "error": "",
+           "needs_rule_confirm": False, "rule_changes": [], "skipped_rules": []}
     if not repo:
         out.update(ok=False, error="未配置更新源（GitHub 仓库地址）")
         return out
@@ -358,10 +366,8 @@ def apply_update() -> dict:
         out.update(ok=False, error="更新包损坏：%s" % e)
         return out
 
-    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
-    backup_root = ROOT / _BACKUP_DIRNAME / ts
-    changed = []
     skipped = 0
+    pending = []
     for info in zf.infolist():
         if info.is_dir():
             continue
@@ -401,6 +407,27 @@ def apply_update() -> dict:
                     continue          # 内容一致，不算改动
             except Exception:
                 pass
+        pending.append((rel, raw, target))
+
+    # 规则文件可能被用户手工优化过：涉及已有规则文件变化时先确认，不静默覆盖。
+    rule_changes = [rel for rel, _raw, target in pending
+                    if rel.startswith("api_brain/rules/") and target.exists()]
+    if rule_changes and not confirm_rules and not skip_rules:
+        out.update(needs_rule_confirm=True, rule_changes=rule_changes, skipped=skipped,
+                   message="本次更新会覆盖 %d 个规则文件，请确认是否覆盖（旧文件会先备份）" % len(rule_changes))
+        return out
+
+    ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+    backup_root = ROOT / _BACKUP_DIRNAME / ts
+    changed = []
+    skipped_rules = []
+    skip_set = set(rule_changes) if skip_rules else set()
+    for rel, raw, target in pending:
+        if rel in skip_set:
+            skipped += 1
+            skipped_rules.append(rel)
+            continue
+        if target.exists():
             # 覆盖前备份旧文件
             try:
                 bp = backup_root / rel
@@ -415,14 +442,20 @@ def apply_update() -> dict:
         changed.append(rel)
 
     if not changed:
-        out.update(skipped=skipped, message="文件已是新版内容，无需更新",
-                   applied_version=chk.get("latest_version") or current_version())
+        msg = "文件已是新版内容，无需更新"
+        if skipped_rules:
+            msg = "已保留 %d 个本地规则文件，没有其他可更新文件" % len(skipped_rules)
+        out.update(skipped=skipped, skipped_rules=skipped_rules, rule_changes=rule_changes,
+                   message=msg, applied_version=chk.get("latest_version") or current_version())
         return out
     newver = chk.get("latest_version") or current_version()
     _save_state({"applied_version": newver, "applied_at": datetime.now().isoformat(timespec="seconds"),
                  "repo": repo})
+    msg = "已更新 %d 个文件，重启聊天窗和大脑后生效" % len(changed)
+    if skipped_rules:
+        msg += "；已保留 %d 个本地规则文件（未覆盖）" % len(skipped_rules)
     out.update(count=len(changed), changed=changed, skipped=skipped,
+               skipped_rules=skipped_rules, rule_changes=rule_changes,
                backup_dir=str(backup_root) if backup_root.exists() else "",
-               applied_version=newver, restart_required=True,
-               message="已更新 %d 个文件，重启聊天窗和大脑后生效" % len(changed))
+               applied_version=newver, restart_required=True, message=msg)
     return out
