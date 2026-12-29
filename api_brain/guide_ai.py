@@ -47,6 +47,7 @@ _MAX_CHUNK_CHARS = 3200
 _MAX_CONTEXT_CHARS = 7500
 _MAX_HISTORY = 6
 _MAX_HISTORY_CHARS = 700
+_MIN_SEARCH_SCORE = 2.0
 # 辅助模型刚失败过时短暂记一下，避免每次问答都先白等一次超时；5 分钟后自动重试。
 _PROVIDER_COOLDOWN = {}
 _COOLDOWN_SEC = 300
@@ -371,7 +372,7 @@ def search_sections(question, guide=None, limit=4):
             for t in [qcompact] + re.findall(r"[\u4e00-\u9fff]{2,}", qcompact):
                 if len(t) >= 3 and (t in title or t in path_txt or t in content):
                     score += 5.0
-        if score > 0:
+        if score >= _MIN_SEARCH_SCORE:
             scored.append((score, idx, chunk))
     scored.sort(key=lambda x: (-x[0], x[1]))
     out = []
