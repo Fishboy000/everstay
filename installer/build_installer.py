@@ -374,7 +374,7 @@ def main() -> int:
     if STAGE.exists():
         shutil.rmtree(STAGE)
     STAGE.mkdir(parents=True, exist_ok=True)
-    # clean 不清 wheelhouse 缓存，除非显式删构建目录
+    # 注：--clean 会连 installer_build/wheelhouse 缓存一起清掉；不加 --clean 可复用缓存
 
     # 1) 程序源码（白名单/排除规则过滤个人数据）
     for name in TOP_FILES:

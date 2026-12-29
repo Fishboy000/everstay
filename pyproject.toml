@@ -1,7 +1,7 @@
 # 项目元数据（本批次只写元数据，不做包化：不配 build-system、不建 __init__.py、不支持 pip install -e .）
 
 [project]
-name = "everstay"
+name = "Everstay"
 version = "0.1.2"
 description = "Everstay · 一个会自己过日子的 AI 陪伴引擎（核心：引擎 + pywebview 桌面端 + 手机端 + 示例角色 + 天气）"
 readme = "README.md"
@@ -10,9 +10,15 @@ license = { text = "MIT" }
 dependencies = [
     "pywebview>=5.0",
     "cnlunar>=0.2.4",
+    "Pillow>=10.0",
 ]
 
 [project.optional-dependencies]
+# 对应 requirements-qq.txt；QQ 是可选能力
+qq = [
+    "requests>=2.31",
+    "websockets>=12",
+]
 # 对应 requirements-voice.txt；cosyvoice 无 PyPI 包，需源码安装，故不列入
 voice = [
     "numpy>=1.24",

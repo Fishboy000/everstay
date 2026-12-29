@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""提示音 · 候选音效生成器（纯标准库，无外部依赖/素材/联网）
+r"""提示音 · 候选音效生成器（纯标准库，无外部依赖/素材/联网）
 
 用途：批量生成通知音候选，试听后选定 → 拷进 companion-ui\assets\sounds\ → 设置页切换。
 调参：改下面的时长/音高/衰减/音量后重跑本脚本即可。
-运行：<项目根>\python311\python.exe companion-ui\runtime\soundfx_generator.py
+运行：<项目根>\.venv\Scripts\python.exe companion-ui\runtime\soundfx_generator.py
 """
 import math
 import random

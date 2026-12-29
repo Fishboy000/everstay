@@ -91,6 +91,12 @@
 
 ## 快速上手
 
+### 方式一：Windows 一键安装包（推荐）
+
+前往 [Releases](https://github.com/Fishboy000/everstay/releases/latest) 下载最新的 `Everstay-Setup-<版本>-win64.exe`，双击安装即可。安装包内置 Python 运行时和离线依赖（含 QQ 所需的 `requests` / `websockets`），不需要另装 Python；安装完成会创建带图标的「Everstay」开始菜单/桌面快捷方式，首次启动自动进入初始化向导。
+
+### 方式二：源码运行
+
 1. **准备 Python 环境**：仓库**不带** `.venv/`（依赖不入库）。用 Python 3.11+ 在项目根目录建虚拟环境并安装依赖（`初始化.bat` / `启动.bat` 固定调用 `.venv\Scripts\python.exe`，这一步不能省）：
    ```powershell
    python -m venv .venv
