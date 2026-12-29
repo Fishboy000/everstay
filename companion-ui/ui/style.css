@@ -1288,3 +1288,23 @@ body.reduce-fx *{transition-duration:.01s !important}
 .gd-follow-label{font-size:var(--fs-xxsm); color:var(--dim2); flex:0 0 auto; margin-right:1px}
 .gd-follow .gd-sug{padding:4px 9px; font-size:var(--fs-xxsm); background:var(--panel); border-color:var(--line); color:var(--dim)}
 .gd-follow .gd-sug:hover{border-color:var(--accent-line); background:var(--accent-soft); color:var(--accent-text)}
+
+/* ---------- 指南回答下的界面入口动作卡 ---------- */
+.gd-actions{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.gd-action{
+  display:flex; flex-direction:column; align-items:flex-start; gap:2px;
+  text-align:left; border:1px solid var(--accent-line); background:var(--accent-soft);
+  color:var(--text); border-radius:10px; padding:7px 11px; cursor:pointer;
+  font:inherit; max-width:100%; transition:background .15s, border-color .15s;
+}
+.gd-action:hover{background:var(--accent-btn-soft); border-color:var(--accent-btn-line)}
+.gd-action-label{font-size:var(--fs-xsm); font-weight:600; color:var(--accent-text); line-height:1.35}
+.gd-action-hint{font-size:var(--fs-xxsm); color:var(--dim); line-height:1.45}
+.guide-action-flash{animation:gdActionFlash 2.1s ease}
+@keyframes gdActionFlash{
+  0%,100%{outline:0 solid transparent; outline-offset:0}
+  15%,65%{outline:3px solid var(--accent2); outline-offset:3px}
+}
+@media (prefers-reduced-motion: reduce){
+  .guide-action-flash{animation:none; outline:3px solid var(--accent2); outline-offset:3px}
+}

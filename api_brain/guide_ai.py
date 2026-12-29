@@ -39,9 +39,11 @@ log = logging.getLogger("guide_ai")
 
 ROOT = _BASE_DIR.parent
 GUIDE_FILE = ROOT / "使用指南.md"
+ACTIONS_FILE = _BASE_DIR / "guide_actions.json"
 VERSION_FILE = ROOT / "VERSION"
 
 _CACHE = {}
+_ACTIONS_CACHE = {}
 _MAX_QUESTION = 1000
 _MAX_CHUNK_CHARS = 3200
 _MAX_CONTEXT_CHARS = 7500
@@ -318,6 +320,84 @@ def guide_chapters(guide_path=None):
     }
 
 
+def load_guide_actions():
+    """读取动作表（按 mtime 缓存）；文件缺失/损坏时返回 []，不影响问答。"""
+    try:
+        st = ACTIONS_FILE.stat()
+        key = (str(ACTIONS_FILE.resolve()), st.st_mtime_ns, st.st_size)
+        if key in _ACTIONS_CACHE:
+            return _ACTIONS_CACHE[key]
+        data = json.loads(ACTIONS_FILE.read_text(encoding="utf-8-sig"))
+        actions = []
+        if isinstance(data, list):
+            for item in data:
+                if not isinstance(item, dict):
+                    continue
+                if not item.get("id") or not item.get("label"):
+                    continue
+                actions.append(item)
+        _ACTIONS_CACHE.clear()
+        _ACTIONS_CACHE[key] = actions
+        return actions
+    except Exception as e:
+        log.warning("[guide_ai] 读取动作表失败: %r", e)
+        return []
+
+
+def _public_action(action):
+    out = {
+        "id": action.get("id") or "",
+        "label": action.get("label") or "",
+        "hint": action.get("hint") or "",
+        "kind": action.get("kind") or "",
+    }
+    for k in ("page", "focus"):
+        if action.get(k):
+            out[k] = action.get(k)
+    return out
+
+
+def match_guide_actions(question, hits=None, actions=None, limit=2):
+    """按用户问题关键词 + 已命中章节，匹配 0~2 个界面入口（按需出现，不常驻）。"""
+    q = str(question or "").lower().strip()
+    if not q:
+        return []
+    if actions is None:
+        actions = load_guide_actions()
+    hit_ids = {str(h.get("id") or "") for h in (hits or []) if isinstance(h, dict)}
+    scored = []
+    for idx, action in enumerate(actions or []):
+        score = 0.0
+        kw_hit = False
+        for kw in action.get("keywords") or []:
+            k = str(kw or "").lower().strip()
+            if not k:
+                continue
+            if k in q:
+                kw_hit = True
+                score += 4.5 if len(k) >= 3 else 2.5
+        # 只靠章节命中不够；必须问题里有相关关键词，避免宽泛章节误出按钮。
+        if not kw_hit:
+            continue
+        for sid in action.get("sections") or []:
+            sid = str(sid or "")
+            if sid and (sid in hit_ids or any(h.startswith(sid + ".") for h in hit_ids)):
+                score += 1.2
+        scored.append((score, idx, action))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    out = []
+    seen = set()
+    for _, _, action in scored:
+        aid = action.get("id") or ""
+        if not aid or aid in seen:
+            continue
+        seen.add(aid)
+        out.append(_public_action(action))
+        if len(out) >= max(1, int(limit)):
+            break
+    return out
+
+
 def _query_terms(question):
     q = str(question or "").lower()
     terms = set()
@@ -565,12 +645,14 @@ def guide_ask(question, history=None, guide_path=None, provider=None, call_fn=No
         return {"ok": False, "error": "使用指南文件读取失败，请确认《使用指南.md》还在软件根目录。"}
 
     hits = search_sections(q, guide=guide, limit=max_sections)
+    actions = match_guide_actions(q, hits)
     if not hits:
         return {
             "ok": False,
             "no_match": True,
             "error": "《使用指南》里暂时没有找到相关章节，可以点右侧章节浏览原文。",
             "retrieved": [],
+            "actions": actions,
         }
 
     system_prompt = _build_system_prompt(guide, hits)
@@ -642,6 +724,7 @@ def guide_ask(question, history=None, guide_path=None, provider=None, call_fn=No
             "error": _friendly_error(e),
             "detail": str(e)[:300],
             "retrieved": [{"id": h["id"], "title": h["title"]} for h in hits],
+            "actions": actions,
         }
 
     obj = _parse_model_json(raw)
@@ -650,13 +733,13 @@ def guide_ask(question, history=None, guide_path=None, provider=None, call_fn=No
         # 但绝不把伪造 id 塞进 sources。
         answer = str(raw or "").strip()
         if not answer:
-            return {"ok": False, "error": "指南助手没有拿到有效回复，请重试。"}
+            return {"ok": False, "error": "指南助手没有拿到有效回复，请重试。", "actions": actions}
         sources = []
         suggestions = _fallback_suggestions(q, hits)
     else:
         answer = str(obj.get("answer") or "").strip()
         if not answer:
-            return {"ok": False, "error": "指南助手没有拿到有效回复，请重试。"}
+            return {"ok": False, "error": "指南助手没有拿到有效回复，请重试。", "actions": actions}
         valid = {h["id"] for h in hits}
         raw_sources = obj.get("sources")
         if isinstance(raw_sources, str):
@@ -686,6 +769,7 @@ def guide_ask(question, history=None, guide_path=None, provider=None, call_fn=No
         "answer": answer,
         "sources": [_brief(sid) for sid in sources],
         "suggestions": suggestions,
+        "actions": actions,
         "retrieved": [{"id": h["id"], "title": h["title"]} for h in hits],
         "guide_version": guide.get("version") or "",
     }

@@ -2328,6 +2328,50 @@ setTimeout(() => {
   function scrollBottom(){ try{ chatEl.scrollTop = chatEl.scrollHeight; }catch(_){} }
   function hideWelcome(){ const w = document.getElementById('guidWelcome'); if(w) w.style.display = 'none'; }
 
+  function flashGuideTarget(selector){
+    if(!selector) return;
+    selector = String(selector);
+    if(!/^[#.\[]/.test(selector)) selector = '#' + selector;
+    let el = null;
+    try{ el = document.querySelector(selector); }catch(_){ el = null; }
+    if(!el) return;
+    try{ el.scrollIntoView({block: 'center', behavior: 'smooth'}); }
+    catch(_){ try{ el.scrollIntoView(); }catch(__){} }
+    el.classList.remove('guide-action-flash');
+    void el.offsetWidth;
+    el.classList.add('guide-action-flash');
+    setTimeout(() => { try{ el.classList.remove('guide-action-flash'); }catch(_){} }, 2300);
+  }
+  function handleGuideAction(a){
+    if(!a) return;
+    if(a.kind === 'admin'){
+      const openAdmin = () => {
+        if(typeof Bridge.mem_open_viz !== 'function'){
+          if(typeof toast === 'function') toast('请在电脑端打开开发者管理台');
+          return;
+        }
+        Promise.resolve(Bridge.mem_open_viz()).then(r => {
+          if(r && r.ok !== false){
+            if(typeof toast === 'function') toast('已打开开发者管理台');
+          }else if(typeof toast === 'function'){
+            toast('请在电脑端打开开发者管理台');
+          }
+        }).catch(() => { if(typeof toast === 'function') toast('打开开发者管理台失败'); });
+      };
+      openAdmin();
+      return;
+    }
+    if(a.kind === 'settings'){
+      const page = a.page || '';
+      const selector = a.focus || (page ? '#page-' + page : '');
+      closeGuidePanel();
+      if(typeof window.openSettings === 'function') window.openSettings();
+      if(page && typeof showSetPage === 'function') showSetPage(page);
+      if(typeof toast === 'function') toast('已打开对应设置');
+      setTimeout(() => flashGuideTarget(selector), 80);
+    }
+  }
+
   function addMsg(role, html, opts){
     opts = opts || {};
     hideWelcome();
@@ -2336,11 +2380,32 @@ setTimeout(() => {
     const ava = role === 'user' ? '你' : '?';
     el.innerHTML = `<div class="gd-ava">${ava}</div><div class="gd-msg-body">
       <div class="gd-bubble">${html}</div>
+      ${opts.actions && opts.actions.length ? `<div class="gd-actions"></div>` : ''}
       ${opts.sources && opts.sources.length ? `<div class="gd-sources"></div>` : ''}
       ${opts.suggestions && opts.suggestions.length ? `<div class="gd-follow"><span class="gd-follow-label">接着问</span></div>` : ''}
       ${opts.retry ? `<button type="button" class="gd-retry">重试</button>` : ''}
       ${role === 'user' ? '' : '<div class="gd-meta">指南助手 · 基于《使用指南》</div>'}
     </div>`;
+    if(opts.actions && opts.actions.length){
+      const box = el.querySelector('.gd-actions');
+      opts.actions.forEach(a => {
+        if(!a) return;
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'gd-action';
+        const label = document.createElement('span');
+        label.className = 'gd-action-label';
+        label.textContent = a.label || '打开';
+        b.appendChild(label);
+        if(a.hint){
+          const hint = document.createElement('span');
+          hint.className = 'gd-action-hint';
+          hint.textContent = a.hint;
+          b.appendChild(hint);
+        }
+        b.addEventListener('click', () => handleGuideAction(a));
+        box.appendChild(b);
+      });
+    }
     if(opts.sources && opts.sources.length){
       const box = el.querySelector('.gd-sources');
       opts.sources.forEach(s => {
@@ -2555,13 +2620,18 @@ setTimeout(() => {
         addMsg('assistant', gdMd(res.answer || ''), {
           sources: res.sources || [],
           suggestions: Array.isArray(res.suggestions) ? res.suggestions : [],
+          actions: Array.isArray(res.actions) ? res.actions : [],
         });
         history.push({role: 'user', content: q});
         history.push({role: 'assistant', content: String(res.answer || '')});
         if(history.length > 12) history = history.slice(-12);
       }else{
         const msg = (res && res.error) || '指南助手暂时无法回答，请稍后重试。';
-        addMsg('assistant', gdEsc(msg), {error: true, retry: (res && res.no_match) ? null : q});
+        addMsg('assistant', gdEsc(msg), {
+          error: true,
+          retry: (res && res.no_match) ? null : q,
+          actions: (res && Array.isArray(res.actions)) ? res.actions : [],
+        });
       }
     }).catch(e => {
       removeTyping();

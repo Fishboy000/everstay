@@ -140,6 +140,38 @@ class GuideAITest(unittest.TestCase):
         self.assertGreaterEqual(len(res["suggestions"]), 1)
         self.assertTrue(any("QQ" in s or "openid" in s for s in res["suggestions"]))
 
+    def test_actions_are_injected_on_demand(self):
+        g = guide_ai.load_guide()
+        hits = guide_ai.search_sections("怎么改聊天聚合时间", g)
+        self.assertTrue(hits)
+        acts = guide_ai.match_guide_actions("怎么改聊天聚合时间", hits)
+        self.assertTrue(acts)
+        self.assertEqual(acts[0]["id"], "open.settings.notify_agg")
+        self.assertEqual(acts[0]["kind"], "settings")
+        self.assertEqual(acts[0]["page"], "notify")
+        self.assertEqual(acts[0]["focus"], "aggbtns")
+
+        hits2 = guide_ai.search_sections("我想改行为规则和提示词", g)
+        acts2 = guide_ai.match_guide_actions("我想改行为规则和提示词", hits2)
+        self.assertIn("open.admin.rules", [a["id"] for a in acts2])
+        self.assertEqual(acts2[0]["kind"], "admin")
+
+        hits3 = guide_ai.search_sections("怎么换模型", g)
+        acts3 = guide_ai.match_guide_actions("怎么换模型", hits3)
+        self.assertEqual(acts3[0]["id"], "open.admin.model")
+
+        # 无关问题不应出现入口
+        self.assertEqual(guide_ai.match_guide_actions("今天天气怎么样", []), [])
+
+        def fake_call(provider, messages, **kw):
+            return json.dumps({"answer": "在设置里改。", "sources": ["10.3.7"]}, ensure_ascii=False)
+
+        res = guide_ai.guide_ask("怎么改聊天聚合时间", call_fn=fake_call)
+        self.assertTrue(res.get("ok"))
+        self.assertEqual(res["actions"][0]["id"], "open.settings.notify_agg")
+        self.assertNotIn("keywords", res["actions"][0])
+        self.assertNotIn("sections", res["actions"][0])
+
     def test_history_is_passed_and_bounded(self):
         seen = {}
 
